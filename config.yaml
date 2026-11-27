@@ -1,0 +1,14 @@
+region:
+  name: Villianur, Puducherry
+  bbox: [79.70, 11.87, 79.78, 11.95]   # min_lon, min_lat, max_lon, max_lat
+dates:
+  before: "2019-03-01"
+  after: "2024-03-01"
+thresholds:
+  ndvi_change: -0.2
+  max_cloud_cover: 20
+paths:
+  raw: data/raw
+  processed: data/processed
+  outputs: data/outputs
+  models: models

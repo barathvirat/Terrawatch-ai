@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Ask a question about the map findings.</p>
+<input id="q" type="text" placeholder="e.g. Where is the largest built-up expansion?">
+<button id="ask">Ask</button>
+<pre id="out" class="muted"></pre>
+<script>
+document.getElementById("ask").onclick = async () => {
+  const r = await fetch("/api/ask", {method: "POST"});
+  document.getElementById("out").textContent = (await r.json()).answer;
+};
+</script>
+{% endblock %}

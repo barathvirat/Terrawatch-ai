@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Study region: <b>{{ config.region.name }}</b></p>
+<p>Comparing: <b>{{ config.dates.before }}</b> and <b>{{ config.dates.after }}</b></p>
+<div id="map"></div>
+<p class="muted">TODO: add controls to change the area and dates, and fetch or upload imagery.</p>
+{% endblock %}
+{% block scripts %}<script>initMap("map", null);</script>{% endblock %}

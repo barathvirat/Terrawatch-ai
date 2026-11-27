@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} | TerraWatch AI</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <h2>TerraWatch AI</h2>
+    <nav>
+      <a href="/" class="{{ 'active' if active == 'select' }}">Select Area</a>
+      <a href="/change-map" class="{{ 'active' if active == 'change' }}">Change Map</a>
+      <a href="/risk-map" class="{{ 'active' if active == 'risk' }}">Risk Map</a>
+      <a href="/report" class="{{ 'active' if active == 'report' }}">Report</a>
+      <a href="/assistant" class="{{ 'active' if active == 'assistant' }}">Ask Assistant</a>
+    </nav>
+  </aside>
+  <main class="content">
+    <h1>{{ title }}</h1>
+    <div class="disclaimer">
+      Results show POTENTIAL land changes, not proof of illegal activity.
+      Human verification and field checks are required.
+    </div>
+    {% block content %}{% endblock %}
+  </main>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/static/js/map.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
