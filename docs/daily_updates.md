@@ -44,3 +44,28 @@ Images must cover the same area and season, with low cloud and good alignment.
 - EuroSAT: train the land-cover classifier
 - OSCD: train the change-detection model
 - ESA WorldCover: label help and result checking
+
+## Day 3 update
+
+Completed today
+
+- Explored Sentinel-2 L2A products on Copernicus Data Space Browser.
+- Drew the Villianur AOI (13.04 km²) and filtered scenes by tile, season and cloud cover.
+- Compared March 2019 and March 2024 scenes and selected the final pair:
+- Before: 12 March 2019 (cloud cover 9.83%)
+- After: 10 March 2024 (cloud cover 1.48%)
+- Both scenes are tile T44PLU, orbit R119, same season (dry season, March), so differences in vegetation and moisture are minimised.
+- Recorded the selection reasons in notes and updated config.yaml.
+
+## In progress
+
+Preparing to download the two scenes.
+
+## Planned for tomorrow
+
+Download both scenes from Copernicus (bands B2, B3, B4, B8, B11) using the account login.
+Crop them to the Villianur bounding box and check CRS and resolution.
+
+## Blockers or help needed
+
+None.
