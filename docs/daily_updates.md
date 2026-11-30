@@ -69,3 +69,68 @@ Crop them to the Villianur bounding box and check CRS and resolution.
 ## Blockers or help needed
 
 None.
+
+## Day 4 - 29 Nov 2026
+
+**Completed today**
+- Set up the Copernicus login in a private `.env` file and wrote `download_crop.py` to download Sentinel-2 L2A scenes and crop them to the Villianur study area.
+- Downloaded and cropped both scenes into 6-band GeoTIFFs (B2, B3, B4, B8, B11 and the SCL scene-classification band) at 10 m resolution, CRS EPSG:32644.
+- Found that tile-level cloud cover (for example 1.48%) did not describe the cloud over the study area: the first pair (12 Mar 2019 and 10 Mar 2024) had visible clouds and shadows.
+- Replaced them with clearer scenes: 7 March 2019 (before) and 15 March 2024 (after), both tile T44PLU, orbit R119, same dry season; updated `config.yaml`.
+- The 7 March 2019 scene had missing data in the south-west corner, so the bounding box was adjusted (minimum latitude 11.886) to keep both images complete.
+- Added automatic resume and retry to the downloader after the server dropped a large download.
+- Verified both images have the same size, CRS and pixel grid, no missing-data pixels and no black strip, and created a before/after preview image. A new road is visible in the 2024 image.
+
+**In progress**
+- Preparing preprocessing: reflectance scaling and cloud/shadow masking.
+
+**Planned for tomorrow**
+- Convert pixel values to reflectance (remove the +1000 offset, divide by 10000) and clip negative values.
+- Mask cloud and shadow pixels using the SCL band and keep only pixels clear in both dates.
+- Compute NDVI, NDBI and NDWI for both dates and make a first NDVI change map.
+
+**Blockers or help needed**
+- None.
+
+---
+
+## Day 5 - 30 Nov 2026
+
+**Completed today**
+- Wrote `preprocess.py` to convert both Sentinel-2 images to reflectance (remove the +1000 offset, divide by 10000, clip to 0-1).
+- Masked cloud, cloud shadow, no-data and snow pixels using the SCL band, with a 2-pixel margin around them.
+- Found that the 2019 scene was flagged as thin cirrus across almost the whole area (only 4.7% usable) even though the surface is visible; removed the cirrus class from the mask, which raised the usable area to 97.4% in both dates.
+- Computed NDVI, NDBI and NDWI for both dates and saved them as GeoTIFFs in `data/processed`.
+- Made a first NDVI change map (after minus before) and flagged pixels with a drop below -0.2 (11.03% of the usable area); saved a 6-panel preview image.
+- Observed that mean NDVI is similar in both dates (0.392 in 2019, 0.413 in 2024) and that many flagged patches are scattered farmland, so NDVI alone is noisy (crop cycles, soil moisture, thin cirrus haze in 2019).
+
+**In progress**
+- Reviewing the flagged areas to decide how to reduce false detections.
+
+**Planned for tomorrow**
+- Combine NDVI drop with NDBI increase to separate built-up change from crop changes.
+- Remove very small flagged patches and compare the results with the Google Earth before/after screenshots.
+
+**Blockers or help needed**
+- None.
+
+---
+
+## Day 6 - 30 Nov 2026
+
+**Completed today**
+- Wrote `change_detect.py` to improve the change detection: it combines the NDVI drop with an NDBI (built-up) rise, ignores water, and removes isolated pixels and patches smaller than 25 pixels (0.25 ha).
+- Results: 126 built-up candidate patches (106 ha, 1.75% of the usable area) and 508 vegetation-loss-only patches (164 ha, 2.71%), down from 11% flagged by NDVI alone on Day 5. Saved a change raster, a CSV of patches with latitude/longitude and a preview image.
+- Checked the 5 largest built-up candidates by hand in Google Earth historical imagery: 1 real change (farmland converted to a plotted layout with lanes), 1 cleared bare land with no buildings, and 3 false alarms (plantation or harvested field, wet-to-dry field, harvested paddy).
+- Found that NDBI also rises on bare soil, so the built-up class mixes in cleared and harvested land; the west-side clustering of patches is explained by paddy and crop fields along the river rather than an image edge error.
+- The new road in the 2024 image is detected as a thin change line.
+
+**In progress**
+- Deciding how to remove the crop and bare-soil false alarms (second date, land-cover classification).
+
+**Planned for tomorrow**
+- Rename the red class to cleared or built-up candidate and add a score for each patch.
+- Reduce false alarms using a second date or land-cover classification, then re-check the same patches.
+
+**Blockers or help needed**
+- None.
