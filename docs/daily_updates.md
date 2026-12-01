@@ -134,3 +134,25 @@ None.
 
 **Blockers or help needed**
 - None.
+
+---
+
+## Day 7 - 1 Dec 2026
+
+**Completed today**
+- Tested whether a second date in the same week for each year (2 before + 2 after scenes) would remove the crop false alarms: candidates fell from 126 to 84 patches, but all 5 hand-checked patches stayed flagged, because the crop differences are between years, not between dates.
+- Generalised the download, preprocessing and change-detection scripts to any number of scenes listed in `config.yaml`; the downloader now checks every zip is complete and resumes broken downloads; added an agreement setting (share of date pairs that must show the change).
+- Added scenes from other years (15 Feb 2020 and 20 Apr 2023), giving 3 before and 3 after scenes (9 pairs); a pixel is flagged only if at least 80% of the valid pairs show the change.
+- Result: 23 cleared/built-up candidate patches (12.3 ha, 0.20% of usable area) and 117 vegetation-loss-only patches (38.2 ha, 0.61%), down from 126 patches (106 ha) and 508 patches (164 ha) on Day 6.
+- Re-checked the 5 patches verified in Google Earth: 3 of the 4 non-construction patches (cleared land, wet-to-dry field, harvested paddy) are no longer flagged; the plantation is still flagged as vegetation loss; the real plotted layout is still detected but only as vegetation loss, not built-up (early-stage layouts mix bare and green pixels at 10 m).
+- Limitation: only 5 patches were hand-checked, so the settings are tuned on a very small sample.
+
+**In progress**
+- Working out why the real plotted layout does not reach the built-up class, and checking the new top candidates in Google Earth.
+
+**Planned for tomorrow**
+- Verify the 5 largest new candidates in Google Earth and decide whether to relax the built-up thresholds.
+- Start the patch score and show the candidate patches (CSV) on the Leaflet map in the web app.
+
+**Blockers or help needed**
+- None.
