@@ -156,3 +156,29 @@ None.
 
 **Blockers or help needed**
 - None.
+
+## Day 8 – 2 Dec 2026: "Analyse any place" engine
+
+**Goal:** turn the Day 7 scripts into one function, `analyze(box, before, after)`, that works for any box on Earth without manual downloads.
+
+**What I built** (new folder `src/analysis/`)
+- `stac_io.py`: searches the free Earth Search STAC archive and reads only the box's pixels from public Cloud-Optimized GeoTIFFs; all scenes are resampled to one 10 m UTM grid.
+- `core.py`: the Day 7 logic as pure functions with parameters (indices, SCL cloud mask, multi-date agreement, patch cleaning), plus a new "composite" method (per-pixel maximum NDVI over all seasons).
+- `analyze.py`: picks the clearest scenes per date window, runs the detection, returns patches as GeoJSON polygons with area and change values. Box limit 25 km², warnings for mismatched months or too few scenes.
+- Test and diagnostic scripts: `test_connection`, `run_villianur`, `run_composite`, `tune_villianur`, `pairs_villianur`, `diag_composite`, `scene_check`, `compare_methods`.
+
+**Findings**
+- The archive covers Villianur from 2019 to 2025 and my three connection checks passed (search, asset names, pixel reads).
+- **Bug found and fixed:** the archive labels most scenes with reflectance offset -0.1, but the pixel values do not contain the +1000 offset. Applying it clipped red to 0 and gave NDVI = 1.00 over green fields. The offset is now detected from the pixel values per scene (`detect_offset`).
+- Comparing two spring dates is not enough: harvest timing differs between years, so harvested paddy looks like vegetation loss. Using the latest year as "after" and several years as "before" helped, and a greenest-moment composite over all four seasons was added as a second method.
+- With only 5 hand-checked points, no setting separated the real changes from the false alarms, so I stopped tuning to avoid overfitting.
+- **Decision:** use the two methods against each other. 42 cleared/built-up candidates in Villianur; 11 are found by both methods (high confidence), the rest by one method (to verify).
+
+**Limits**
+- Results are candidates, not proof; a human check (Accept/Reject) is part of the design.
+- Thresholds were only checked in Villianur; other places are less reliable.
+- The first full run reads about 12 scenes and takes 5–10 minutes for the 62 km² study area; the web app box limit (25 km²) will be faster.
+
+**Accuracy (to fill in):** checked ___ of the top 12 candidates in Google Earth; ___ real, ___ not real, ___ unsure.
+
+**Next (Day 9):** FastAPI endpoint for `analyze`, Leaflet draw-a-box map, patches with confidence tiers, Accept/Reject buttons.
