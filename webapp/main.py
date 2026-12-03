@@ -1,0 +1,194 @@
+"""TerraWatch AI web app (Day 9).
+
+Run from the project root (the folder with config.yaml):
+    uvicorn webapp.main:app --reload
+then open http://127.0.0.1:8000
+"""
+import csv
+import datetime
+import json
+import threading
+import traceback
+import uuid
+from pathlib import Path
+
+import yaml
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from src.analysis.analyze import (MAX_AREA_KM2, analyze, box_area_km2,
+                                  seasonal_windows, windows)
+
+ROOT = Path(__file__).resolve().parent
+cfg = yaml.safe_load(open("config.yaml"))
+OUT = Path(cfg["paths"]["outputs"])
+VERIFY_FILE = Path("data") / "verifications.jsonl"
+FIRST_YEAR = 2019
+THIS_YEAR = datetime.date.today().year
+
+app = FastAPI(title="TerraWatch AI")
+app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
+
+JOBS = {}
+CACHE = {}                                  # finished results, kept in memory
+ONE_AT_A_TIME = threading.Semaphore(1)     # keeps memory use low on free hosting
+
+
+class AnalyzeRequest(BaseModel):
+    bbox: list[float]                      # west, south, east, north
+    before_years: list[int] = [2019, 2020]
+    after_years: list[int] = [THIS_YEAR - 1]
+    mode: str = "quick"                    # quick | full
+
+
+class Verification(BaseModel):
+    lat: float
+    lon: float
+    area_ha: float
+    tier: str
+    decision: str                          # accept | reject | unsure
+    source: str = "analysis"
+
+
+@app.get("/")
+def index():
+    return FileResponse(ROOT / "static" / "index.html")
+
+
+@app.get("/api/config")
+def get_config():
+    return {"max_area_km2": MAX_AREA_KM2, "first_year": FIRST_YEAR, "this_year": THIS_YEAR,
+            "default_before": [2019, 2020], "default_after": [THIS_YEAR - 1],
+            "villianur_bbox": cfg["region"]["bbox"]}
+
+
+@app.get("/api/demo")
+def demo():
+    """Pre-computed Villianur candidates (from compare_methods.py), shown instantly."""
+    f = ROOT / "data" / "villianur_candidates_tiers.csv"      # shipped with the app
+    if not f.exists():
+        f = OUT / "villianur_candidates_tiers.csv"            # or freshly computed locally
+    if not f.exists():
+        raise HTTPException(404, "Run python -m src.analysis.compare_methods first.")
+    feats = []
+    for r in csv.DictReader(open(f)):
+        tier = "high" if r["tier"] == "both" else "medium"
+        feats.append({"type": "Feature",
+                      "geometry": {"type": "Point",
+                                   "coordinates": [float(r["lon"]), float(r["lat"])]},
+                      "properties": {"tier": tier, "area_ha": float(r["area_ha"]),
+                                     "lat": float(r["lat"]), "lon": float(r["lon"]),
+                                     "label": "High confidence (both methods agree)"
+                                     if tier == "high" else "To verify (one method)"}})
+    return {"type": "FeatureCollection", "features": feats}
+
+
+def _run(job_id, req):
+    job = JOBS[job_id]
+    log = job["log"].append
+    try:
+        job["status"] = "waiting"
+        with ONE_AT_A_TIME:
+            job["status"] = "running"
+            if req.mode == "quick":            # Jan-Mar scenes only, spring-to-spring
+                res = analyze(req.bbox, windows(req.before_years, 1, 3),
+                              windows(req.after_years, 1, 3),
+                              n_scenes=6, per_window=1, per_window_after=2,
+                              mode="pairs", progress=log)
+            else:                              # all seasons, both methods, confidence tiers
+                res = analyze(req.bbox, seasonal_windows(req.before_years),
+                              seasonal_windows(req.after_years),
+                              n_scenes=40, per_window=1, mode="both", progress=log)
+        tiers = {}
+        for f in res["geojson"]["features"]:
+            tiers[f["properties"]["tier"]] = tiers.get(f["properties"]["tier"], 0) + 1
+        job["result"] = {"geojson": res["geojson"], "scenes": res["scenes"],
+                         "warnings": res["warnings"], "tiers": tiers}
+        CACHE[job["key"]] = job["result"]
+        job["status"] = "done"
+    except Exception as e:                  # shown to the user as a message
+        job["status"] = "error"
+        job["error"] = f"{type(e).__name__}: {e}"
+        traceback.print_exc()
+
+
+@app.post("/api/analyze")
+def start_analysis(req: AnalyzeRequest):
+    if len(req.bbox) != 4:
+        raise HTTPException(400, "bbox must be [west, south, east, north]")
+    w, s, e, n = req.bbox
+    if not (-180 <= w < e <= 180 and -85 <= s < n <= 85):
+        raise HTTPException(400, "Invalid box coordinates.")
+    area = box_area_km2(req.bbox)
+    if area > MAX_AREA_KM2:
+        raise HTTPException(400, f"Box is {area:.1f} km2; the limit is {MAX_AREA_KM2:.0f} km2.")
+    if area < 0.5:
+        raise HTTPException(400, "Box is too small (minimum 0.5 km2).")
+    for y in req.before_years + req.after_years:
+        if not FIRST_YEAR <= y <= THIS_YEAR:
+            raise HTTPException(400, f"Years must be between {FIRST_YEAR} and {THIS_YEAR}.")
+    if not req.before_years or not req.after_years:
+        raise HTTPException(400, "Choose at least one before year and one after year.")
+    if max(req.before_years) >= min(req.after_years):
+        raise HTTPException(400, "Every 'before' year must be earlier than every 'after' year.")
+    if req.mode not in ("quick", "full"):
+        raise HTTPException(400, "mode must be quick or full.")
+    key = (tuple(round(v, 3) for v in req.bbox), tuple(sorted(req.before_years)),
+           tuple(sorted(req.after_years)), req.mode)
+    job_id = uuid.uuid4().hex[:10]
+    if key in CACHE:                        # same question asked before: instant answer
+        JOBS[job_id] = {"status": "done", "log": ["Result from cache."],
+                        "result": CACHE[key], "error": None}
+        return {"job_id": job_id, "area_km2": round(area, 1)}
+    JOBS[job_id] = {"status": "queued", "log": [], "result": None, "error": None, "key": key}
+    threading.Thread(target=_run, args=(job_id, req), daemon=True).start()
+    return {"job_id": job_id, "area_km2": round(area, 1)}
+
+
+@app.get("/api/jobs/{job_id}")
+def job_status(job_id: str):
+    job = JOBS.get(job_id)
+    if not job:
+        raise HTTPException(404, "Unknown job.")
+    return job
+
+
+@app.post("/api/verify")
+def verify(v: Verification):
+    if v.decision not in ("accept", "reject", "unsure"):
+        raise HTTPException(400, "decision must be accept, reject or unsure")
+    VERIFY_FILE.parent.mkdir(parents=True, exist_ok=True)
+    rec = v.model_dump() | {"time": datetime.datetime.utcnow().isoformat(timespec="seconds")}
+    with open(VERIFY_FILE, "a") as f:
+        f.write(json.dumps(rec) + "\n")
+    return {"ok": True}
+
+
+@app.get("/api/verify/summary")
+def verify_summary():
+    """Latest decision per place, counted by tier. Gives the accuracy numbers."""
+    latest = {}
+    if VERIFY_FILE.exists():
+        for line in open(VERIFY_FILE):
+            r = json.loads(line)
+            latest[(round(r["lat"], 4), round(r["lon"], 4))] = r
+    out = {}
+    for r in latest.values():
+        t = out.setdefault(r["tier"], {"accept": 0, "reject": 0, "unsure": 0})
+        t[r["decision"]] += 1
+    return out
+
+
+@app.get("/api/verify/export")
+def verify_export():
+    """All saved decisions, so they can be downloaded (free hosting may reset its disk)."""
+    if not VERIFY_FILE.exists():
+        return []
+    return [json.loads(line) for line in open(VERIFY_FILE)]
+
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok"}

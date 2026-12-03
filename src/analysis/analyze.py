@@ -44,37 +44,47 @@ def box_area_km2(bbox):
 
 def pick_scenes(bbox, grid, wins, n, min_valid, progress, max_reads=10, per_window=3):
     """Best scene per date window first, then extra scenes, until n are found.
-    A scene is kept only if enough of the box is usable (not cloud/no data)."""
-    pools = []
-    for start, end in wins:
-        items = [i for i in stac_io.search(bbox, start, end) if stac_io.covers(i, bbox)]
+    A scene is kept only if enough of the box is usable (not cloud/no data).
+    Windows are searched and checked in parallel."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def make_pool(w):
+        items = [i for i in stac_io.search(bbox, w[0], w[1]) if stac_io.covers(i, bbox)]
         seen, pool = set(), []
         for it in items:                       # one scene per calendar date
             d = it["properties"]["datetime"][:10]
             if d not in seen:
                 seen.add(d)
                 pool.append(it)
-        pools.append(pool)
-        progress(f"  {start} to {end}: {len(pool)} candidate scenes")
+        return pool
 
-    chosen, reads = [], 0
-    for round_ in range(per_window):           # round 0: best of each window, then more
-        for pool in pools:
-            while pool and reads < max_reads * len(wins):
-                it = pool.pop(0)
-                reads += 1
-                scl = stac_io.read_scl(it, grid)
-                v = core.valid_mask(scl)
-                frac = float(v.mean())
-                date = it["properties"]["datetime"][:10]
-                if frac >= min_valid:
-                    chosen.append((it, scl, frac))
-                    progress(f"  using {date}  usable {frac:.0%}")
-                    break
-                progress(f"  skip  {date}  usable only {frac:.0%}")
+    def pick_one(pool):
+        """Take scenes from this window's list until one is clear enough."""
+        for _ in range(max_reads):
+            if not pool:
+                return None
+            it = pool.pop(0)
+            scl = stac_io.read_scl(it, grid)
+            frac = float(core.valid_mask(scl).mean())
+            date = it["properties"]["datetime"][:10]
+            if frac >= min_valid:
+                progress(f"  using {date}  usable {frac:.0%}")
+                return (it, scl, frac)
+            progress(f"  skip  {date}  usable only {frac:.0%}")
+        return None
+
+    with ThreadPoolExecutor(4) as ex:
+        pools = list(ex.map(make_pool, wins))
+        for (start, end), pool in zip(wins, pools):
+            progress(f"  {start} to {end}: {len(pool)} candidate scenes")
+        chosen = []
+        for _ in range(per_window):            # round 0: best of each window, then more
+            for r in ex.map(pick_one, pools):
+                if r:
+                    chosen.append(r)
             if len(chosen) >= n:
-                return chosen
-    return chosen
+                break
+    return sorted(chosen, key=lambda c: c[0]["properties"]["datetime"])[:n]
 
 
 def load_scenes(chosen, grid):
@@ -87,7 +97,7 @@ def load_scenes(chosen, grid):
         sc["offset"] = b["offset"]
         return sc
 
-    with ThreadPoolExecutor(3) as ex:          # read several scenes at once
+    with ThreadPoolExecutor(4) as ex:          # read several scenes at once
         return list(ex.map(one, chosen))
 
 
@@ -110,7 +120,8 @@ def to_geojson(rows, classes, grid):
         d["lon"], d["lat"] = round(lon, 6), round(lat, 6)
         feats.append({"type": "Feature", "geometry": geom, "properties": {
             "id": d["id"], "class": d["class"],
-            "label": "cleared / built-up candidate" if d["class"] == 2 else "vegetation loss",
+            "tier": d.get("tier", "medium"),
+            "label": TIER_TEXT.get(d.get("tier", "medium")),
             "area_ha": round(d["area_m2"] / 1e4, 2),
             "mean_dNDVI": round(d["mean_dNDVI"], 3),
             "mean_dNDBI": round(d["mean_dNDBI"], 3),
@@ -118,8 +129,35 @@ def to_geojson(rows, classes, grid):
     return {"type": "FeatureCollection", "features": feats}
 
 
+TIER_TEXT = {"high": "High confidence (both methods agree)",
+             "medium": "To verify (one method)",
+             "low": "Vegetation loss only (low confidence)"}
+
+
+def assign_tiers(rows, mode, bs, as_, b_pick, a_pick, params, warnings):
+    """High = the composite AND a spring-to-spring comparison both flag the patch."""
+    pairs_cls = None
+    if mode == "both":
+        early = lambda p: [i for i, (it, _, _) in enumerate(p)
+                           if int(it["properties"]["datetime"][5:7]) <= 3]
+        ib, ia = early(b_pick), early(a_pick)
+        if ib and ia:
+            pairs_cls, *_ = core.detect_multi([bs[i] for i in ib], [as_[i] for i in ia], params)
+        else:
+            warnings.append("No January-March scenes in one period, so the second method "
+                            "could not run; no patch is marked high confidence.")
+    for d in rows:
+        if d["class"] == 1:
+            d["tier"] = "low"
+        elif pairs_cls is not None and float((pairs_cls[d["mask"]] >= 1).mean()) >= 0.3:
+            d["tier"] = "high"
+        else:
+            d["tier"] = "medium"
+
+
 def analyze(bbox, before, after, n_scenes=3, params=None, min_valid=0.7,
-            max_area_km2=MAX_AREA_KM2, progress=print, mode="pairs", per_window=3):
+            max_area_km2=MAX_AREA_KM2, progress=print, mode="pairs", per_window=3,
+            per_window_after=None):
     """mode="pairs": every before scene is compared with every after scene (use
     the same months). mode="composite": each period is turned into a greenest-
     moment (maximum NDVI) picture first; give it windows from all seasons, e.g.
@@ -141,22 +179,25 @@ def analyze(bbox, before, after, n_scenes=3, params=None, min_valid=0.7,
     progress("Searching BEFORE scenes...")
     b_pick = pick_scenes(bbox, grid, before, n_scenes, min_valid, progress, per_window=per_window)
     progress("Searching AFTER scenes...")
-    a_pick = pick_scenes(bbox, grid, after, n_scenes, min_valid, progress, per_window=per_window)
+    a_pick = pick_scenes(bbox, grid, after, n_scenes, min_valid, progress,
+                         per_window=per_window_after or per_window)
     if not b_pick or not a_pick:
         raise RuntimeError("Not enough clear scenes found for this box and period. "
                            "Try other years or months.")
-    if len(b_pick) + len(a_pick) < 4:
-        warnings.append("Only one clear scene in a period: results are less reliable "
-                        "(no cross-date agreement).")
+    if len(b_pick) < 2 or len(a_pick) < 2:
+        warnings.append(f"Only {len(b_pick)} clear 'before' and {len(a_pick)} clear 'after' "
+                        "scene(s) found: with fewer than 2 in a period, results are less "
+                        "reliable (little cross-date agreement).")
 
     progress("Reading bands...")
     bs, as_ = load_scenes(b_pick, grid), load_scenes(a_pick, grid)
     progress("Detecting change...")
-    if mode == "composite":
+    if mode in ("composite", "both"):
         classes, dndvi, dndbi, n_valid = core.detect_composite(bs, as_, params)
     else:
         classes, dndvi, dndbi, n_valid = core.detect_multi(bs, as_, params)
     rows = core.patches(classes, dndvi, dndbi)
+    assign_tiers(rows, mode, bs, as_, b_pick, a_pick, params, warnings)
     gj = to_geojson(rows, classes, grid)
     for d in rows:
         d.pop("mask", None)
@@ -166,7 +207,7 @@ def analyze(bbox, before, after, n_scenes=3, params=None, min_valid=0.7,
                  "tile_cloud": it["properties"].get("eo:cloud_cover"),
                  "usable": round(f, 3)} for it, _, f in pick]
 
-    usable = int((n_valid >= (2 if mode == 'composite' else min(2, len(bs) * len(as_)))).sum())
+    usable = int((n_valid >= (2 if mode in ('composite', 'both') else min(2, len(bs) * len(as_)))).sum())
     progress(f"Done: {len(rows)} patches")
     return {"patches": rows, "geojson": gj, "classes": classes, "grid": grid,
             "dndvi": dndvi, "dndbi": dndbi, "n_valid": n_valid,

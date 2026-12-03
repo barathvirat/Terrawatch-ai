@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TerraWatch AI</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
+<style>
+  :root { --bg:#f6f7f4; --panel:#ffffff; --ink:#1d2a22; --muted:#5c6b62; --line:#d9dfd9;
+          --accent:#1f6f4a; --high:#d62828; --med:#f08c00; --low:#e9c46a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#141a16; --panel:#1c241f; --ink:#e8efe9; --muted:#9fb0a5; --line:#33413a;
+            --accent:#4cc38a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+         background:var(--bg); color:var(--ink); height:100vh; display:flex; flex-direction:column; }
+  header { padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line);
+           display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; }
+  header span { color:var(--muted); font-size:13px; }
+  main { flex:1; display:flex; min-height:0; }
+  #side { width:340px; max-width:100%; overflow-y:auto; padding:14px 16px; background:var(--panel);
+          border-right:1px solid var(--line); }
+  #map { flex:1; min-height:300px; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:18px 0 6px; }
+  h2:first-child { margin-top:0; }
+  label { display:block; font-size:13px; margin:8px 0 2px; color:var(--muted); }
+  input[type=text] { width:100%; padding:7px 9px; border:1px solid var(--line); border-radius:6px;
+                     background:var(--bg); color:var(--ink); font-size:14px; }
+  button { font:inherit; cursor:pointer; border-radius:6px; border:1px solid var(--line);
+           background:var(--bg); color:var(--ink); padding:7px 12px; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); width:100%; margin-top:12px; padding:9px; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .row { display:flex; gap:8px; margin-top:8px; }
+  .row button { flex:1; }
+  #boxinfo { font-size:13px; margin-top:6px; }
+  .bad { color:var(--high); } .ok { color:var(--accent); }
+  #log { font:12px/1.45 ui-monospace, Consolas, monospace; background:var(--bg); border:1px solid var(--line);
+         border-radius:6px; padding:8px; max-height:170px; overflow-y:auto; white-space:pre-wrap; display:none; }
+  .legend div { display:flex; align-items:center; gap:8px; font-size:13px; margin:4px 0; }
+  .sw { width:14px; height:14px; border-radius:3px; border:2px solid; flex:none; }
+  #summary { font-size:14px; line-height:1.5; }
+  .note { font-size:12px; color:var(--muted); line-height:1.45; margin-top:14px; border-top:1px solid var(--line); padding-top:10px; }
+  .pop b { display:block; margin-bottom:4px; }
+  .pop button { padding:4px 9px; font-size:12px; margin:6px 4px 0 0; }
+  .pop .acc { background:#1f6f4a; color:#fff; } .pop .rej { background:#b23a3a; color:#fff; }
+  @media (max-width: 760px) { main { flex-direction:column-reverse; } #side { width:100%; max-height:48vh; border-right:0; border-top:1px solid var(--line);} }
+</style>
+</head>
+<body>
+<header>
+  <h1>TerraWatch AI</h1>
+  <span>Land-change and illegal-development candidates from Sentinel-2 satellite images</span>
+</header>
+<main>
+  <div id="side">
+    <h2>1. Choose an area</h2>
+    <div class="row">
+      <button id="btnDraw">Draw a box</button>
+      <button id="btnDemo">Villianur demo</button>
+    </div>
+    <div id="boxinfo">Draw a rectangle on the map (max <span id="maxkm">25</span> km&sup2;).</div>
+
+    <h2>2. Choose periods</h2>
+    <label for="before">Before (years, 2019 or later)</label>
+    <input id="before" type="text" value="2019, 2020">
+    <label for="after">After (latest year)</label>
+    <input id="after" type="text" value="2025">
+    <label>Mode</label>
+    <label style="display:flex;gap:6px;align-items:center;color:var(--ink);margin:3px 0">
+      <input type="radio" name="mode" value="quick" checked> Quick (about 2 min, January&ndash;March scenes)</label>
+    <label style="display:flex;gap:6px;align-items:center;color:var(--ink);margin:3px 0">
+      <input type="radio" name="mode" value="full"> Full (about 5&ndash;7 min, all seasons, confidence tiers)</label>
+    <button id="btnRun" class="primary" disabled>Analyse this area</button>
+    <div id="log"></div>
+
+    <h2>Results</h2>
+    <div id="summary">Nothing analysed yet.</div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--ink)">
+      <input type="checkbox" id="showLow"> Show low-confidence patches (vegetation loss only)
+    </label>
+    <div class="legend" style="margin-top:8px">
+      <div><span class="sw" style="border-color:var(--high);background:#d6282855"></span>High confidence (both methods agree)</div>
+      <div><span class="sw" style="border-color:var(--med);background:#f08c0055"></span>To verify (one method)</div>
+      <div><span class="sw" style="border-color:var(--low);background:#e9c46a55"></span>Vegetation loss only (low confidence)</div>
+    </div>
+    <div id="verifysum" class="note" style="display:none"></div>
+
+    <div class="note">
+      These are <b>potential changes, not proof</b>. Click a shape to see its details and mark it
+      Accept, Reject or Unsure after you have checked it. Settings were checked only around
+      Villianur, Puducherry, so results elsewhere are less reliable. Clouds, crop cycles and
+      harvesting can look like change.
+    </div>
+  </div>
+  <div id="map"></div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+<script>
+const COLORS = { high: "#d62828", medium: "#f08c00", low: "#e9c46a" };
+let CFG = { max_area_km2: 25 };
+const $ = id => document.getElementById(id);
+
+const map = L.map("map").setView([11.92, 79.74], 11);
+const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  { maxZoom: 19, attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics" }).addTo(map);
+const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" });
+L.control.layers({ "Satellite": sat, "Streets": osm }).addTo(map);
+
+const boxLayer = new L.FeatureGroup().addTo(map);
+let resultLayer = null, currentBox = null;
+
+// ---- drawing -------------------------------------------------------------
+const drawer = new L.Draw.Rectangle(map, { shapeOptions: { color: "#1f6f4a", weight: 2, fillOpacity: 0.08 } });
+$("btnDraw").onclick = () => { boxLayer.clearLayers(); drawer.enable(); };
+map.on(L.Draw.Event.CREATED, e => {
+  boxLayer.clearLayers(); boxLayer.addLayer(e.layer);
+  const b = e.layer.getBounds();
+  setBox([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+});
+
+function areaKm2(b) {
+  const lat = (b[1] + b[3]) / 2 * Math.PI / 180;
+  return Math.abs(b[2] - b[0]) * 111.32 * Math.cos(lat) * Math.abs(b[3] - b[1]) * 110.57;
+}
+function setBox(b) {
+  currentBox = b;
+  const a = areaKm2(b), okSize = a <= CFG.max_area_km2 && a >= 0.5;
+  $("boxinfo").innerHTML = okSize
+    ? `<span class="ok">Box: ${a.toFixed(1)} km&sup2;</span>`
+    : `<span class="bad">Box: ${a.toFixed(1)} km&sup2; &mdash; must be between 0.5 and ${CFG.max_area_km2} km&sup2;.</span>`;
+  $("btnRun").disabled = !okSize;
+}
+
+// ---- helpers ---------------------------------------------------------------
+function years(text) {
+  return text.split(/[ ,;]+/).filter(Boolean).map(Number).filter(n => Number.isInteger(n));
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+async function verify(props, decision, btn) {
+  const body = { lat: props.lat, lon: props.lon, area_ha: props.area_ha, tier: props.tier, decision };
+  const r = await fetch("/api/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (r.ok) { btn.parentElement.querySelector(".said").textContent = "Saved: " + decision; loadVerifySummary(); }
+}
+window._verify = verify;
+
+function popup(p) {
+  const el = document.createElement("div");
+  el.className = "pop";
+  const extra = p.mean_dNDVI !== undefined
+    ? `<div>Vegetation change (NDVI): ${p.mean_dNDVI}</div><div>Built-up change (NDBI): ${p.mean_dNDBI}</div>` : "";
+  el.innerHTML = `<b>${esc(p.label)}</b><div>Area: ${p.area_ha} ha</div>${extra}
+    <div>${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</div>
+    <button class="acc">Accept</button><button class="rej">Reject</button><button class="uns">Unsure</button>
+    <div class="said" style="font-size:12px;margin-top:4px"></div>`;
+  el.querySelector(".acc").onclick = ev => verify(p, "accept", ev.target);
+  el.querySelector(".rej").onclick = ev => verify(p, "reject", ev.target);
+  el.querySelector(".uns").onclick = ev => verify(p, "unsure", ev.target);
+  return el;
+}
+
+let lastFC = null;
+$("showLow").onchange = () => { if (lastFC) showResult(lastFC); };
+function showResult(fc) {
+  lastFC = fc;
+  if (resultLayer) map.removeLayer(resultLayer);
+  const showLow = $("showLow").checked;
+  resultLayer = L.geoJSON(fc, {
+    filter: f => showLow || f.properties.tier !== "low",
+    style: f => ({ color: COLORS[f.properties.tier] || "#888", weight: 2, fillOpacity: 0.35 }),
+    pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 6 + Math.sqrt(f.properties.area_ha) * 4,
+      color: COLORS[f.properties.tier] || "#888", weight: 2, fillOpacity: 0.35 }),
+    onEachFeature: (f, layer) => layer.bindPopup(() => popup(f.properties))
+  }).addTo(map);
+}
+
+function summarise(fc, extra) {
+  const c = { high: 0, medium: 0, low: 0 };
+  fc.features.forEach(f => c[f.properties.tier] = (c[f.properties.tier] || 0) + 1);
+  let h = `<b>${fc.features.length}</b> candidates:<br>` +
+    `${c.high} high confidence, ${c.medium} to verify, ${c.low} vegetation loss only.`;
+  if (extra) h += "<br>" + extra;
+  $("summary").innerHTML = h;
+}
+
+async function loadVerifySummary() {
+  const r = await fetch("/api/verify/summary"); if (!r.ok) return;
+  const s = await r.json(), parts = [];
+  for (const t of ["high", "medium", "low"]) if (s[t]) {
+    const x = s[t], n = x.accept + x.reject + x.unsure;
+    parts.push(`${t}: ${x.accept} accepted, ${x.reject} rejected, ${x.unsure} unsure (of ${n} checked)`);
+  }
+  const el = $("verifysum");
+  if (parts.length) { el.style.display = "block"; el.innerHTML = "<b>Your checks so far</b><br>" + parts.join("<br>"); }
+}
+
+// ---- demo ------------------------------------------------------------------
+$("btnDemo").onclick = async () => {
+  const r = await fetch("/api/demo");
+  if (!r.ok) { $("summary").textContent = (await r.json()).detail; return; }
+  const fc = await r.json();
+  boxLayer.clearLayers();
+  const b = CFG.villianur_bbox;
+  if (b) { boxLayer.addLayer(L.rectangle([[b[1], b[0]], [b[3], b[2]]], { color: "#1f6f4a", weight: 1, fill: false, dashArray: "4 4" })); map.fitBounds([[b[1], b[0]], [b[3], b[2]]]); }
+  showResult(fc);
+  summarise(fc, "Villianur study area (pre-computed, 2019&ndash;2020 vs 2025).");
+};
+
+// ---- analyse ---------------------------------------------------------------
+$("btnRun").onclick = async () => {
+  const body = { bbox: currentBox, before_years: years($("before").value), after_years: years($("after").value),
+                 mode: document.querySelector("input[name=mode]:checked").value };
+  const log = $("log"); log.style.display = "block"; log.textContent = "Starting...\n";
+  $("btnRun").disabled = true; $("summary").textContent = "Working... this can take a few minutes.";
+  const r = await fetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) { const e = await r.json(); log.textContent = "Problem: " + (e.detail || r.status); $("btnRun").disabled = false; $("summary").textContent = "Not analysed."; return; }
+  const { job_id } = await r.json();
+  const timer = setInterval(async () => {
+    const j = await (await fetch("/api/jobs/" + job_id)).json();
+    log.textContent = (j.status === "waiting" ? "Waiting for another analysis to finish...\n" : "") + j.log.join("\n");
+    log.scrollTop = log.scrollHeight;
+    if (j.status === "done") {
+      clearInterval(timer); $("btnRun").disabled = false;
+      showResult(j.result.geojson);
+      const sc = j.result.scenes;
+      const info = `Scenes used: ${sc.before.length} before, ${sc.after.length} after.` +
+        (j.result.warnings.length ? "<br><span class='bad'>" + j.result.warnings.map(esc).join("<br>") + "</span>" : "");
+      summarise(j.result.geojson, info);
+    } else if (j.status === "error") {
+      clearInterval(timer); $("btnRun").disabled = false;
+      $("summary").innerHTML = "<span class='bad'>" + esc(j.error) + "</span>";
+    }
+  }, 2000);
+};
+
+fetch("/api/config").then(r => r.json()).then(c => { CFG = c; $("maxkm").textContent = c.max_area_km2;
+  $("before").value = c.default_before.join(", "); $("after").value = c.default_after.join(", "); });
+loadVerifySummary();
+</script>
+</body>
+</html>
