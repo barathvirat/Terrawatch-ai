@@ -67,11 +67,12 @@ def get_config():
 @app.get("/api/demo")
 def demo():
     """Pre-computed Villianur candidates (from compare_methods.py), shown instantly."""
-    f = ROOT / "data" / "villianur_candidates_tiers.csv"      # shipped with the app
-    if not f.exists():
-        f = OUT / "villianur_candidates_tiers.csv"            # or freshly computed locally
-    if not f.exists():
-        raise HTTPException(404, "Run python -m src.analysis.compare_methods first.")
+    name = "villianur_candidates_tiers.csv"
+    places = [ROOT / "demo" / name, ROOT / "data" / name, OUT / name]   # first one that exists
+    f = next((p for p in places if p.exists()), None)
+    if f is None:
+        raise HTTPException(404, "Demo data missing: put villianur_candidates_tiers.csv "
+                                 "into the webapp/demo folder.")
     feats = []
     for r in csv.DictReader(open(f)):
         tier = "high" if r["tier"] == "both" else "medium"
