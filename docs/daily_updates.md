@@ -182,3 +182,17 @@ None.
 **Accuracy (to fill in):** checked ___ of the top 12 candidates in Google Earth; ___ real, ___ not real, ___ unsure.
 
 **Next (Day 9):** FastAPI endpoint for `analyze`, Leaflet draw-a-box map, patches with confidence tiers, Accept/Reject buttons.
+
+## Day 9 – 3 Dec 2026: Web app, deployment and AI chatbot
+
+**Built**
+- Web app (FastAPI + Leaflet): draw a box anywhere on a satellite map; candidates drawn as coloured shapes (red high confidence, orange to verify, yellow vegetation loss only) with area and change values.
+- Accept / Reject / Unsure buttons; decisions are saved and counted per confidence level.
+- Quick mode (Jan–Mar scenes) and Full mode (all seasons, both methods); on the server a 21 km² box took about 15 s (Quick) and 35 s (Full) after parallel scene search and caching.
+- Deployed on Render free plan: https://terrawatch-ai-pbhh.onrender.com
+- AI chatbot (Gemini) given the real map numbers as facts, with built-in answers as fallback; picks an available model automatically.
+
+**Problems fixed:** demo folder created as a file; duplicate Render service; API key on the wrong service; retired and busy Gemini models.
+
+**In progress:** review-priority score and PDF report; Google Earth check of the 12 largest candidates for the accuracy figure.
+**Next:** accuracy numbers, README, abstract, PPT, final zip.
