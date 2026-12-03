@@ -46,6 +46,13 @@
   .pop b { display:block; margin-bottom:4px; }
   .pop button { padding:4px 9px; font-size:12px; margin:6px 4px 0 0; }
   .pop .acc { background:#1f6f4a; color:#fff; } .pop .rej { background:#b23a3a; color:#fff; }
+  #msgs { max-height:220px; overflow-y:auto; font-size:13px; line-height:1.45; }
+  .m { padding:7px 9px; border-radius:8px; margin:5px 0; white-space:pre-wrap; }
+  .m.u { background:var(--accent); color:#fff; margin-left:24px; }
+  .m.a { background:var(--bg); border:1px solid var(--line); margin-right:24px; }
+  .m small { display:block; color:var(--muted); margin-top:3px; font-size:11px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 0; }
+  .chips button { font-size:12px; padding:4px 8px; border-radius:14px; }
   @media (max-width: 760px) { main { flex-direction:column-reverse; } #side { width:100%; max-height:48vh; border-right:0; border-top:1px solid var(--line);} }
 </style>
 </head>
@@ -87,6 +94,17 @@
       <div><span class="sw" style="border-color:var(--low);background:#e9c46a55"></span>Vegetation loss only (low confidence)</div>
     </div>
     <div id="verifysum" class="note" style="display:none"></div>
+
+    <h2>Ask the assistant</h2>
+    <div id="msgs"><div class="m a">Hi! Run the demo or analyse an area, then ask me about the candidates. Click a shape first to ask about that one.</div></div>
+    <div class="row"><input id="q" type="text" placeholder="e.g. Why was this flagged?" maxlength="500"><button id="send" style="flex:none">Ask</button></div>
+    <div class="chips">
+      <button class="chip">How many candidates?</button>
+      <button class="chip">Which are the largest?</button>
+      <button class="chip">Why was this flagged?</button>
+      <button class="chip">What do the colours mean?</button>
+      <button class="chip">How reliable is this?</button>
+    </div>
 
     <div class="note">
       These are <b>potential changes, not proof</b>. Click a shape to see its details and mark it
@@ -150,7 +168,9 @@ async function verify(props, decision, btn) {
 }
 window._verify = verify;
 
+let selected = null, lastScenes = null, lastWarnings = [], lastSource = "";
 function popup(p) {
+  selected = p;
   const el = document.createElement("div");
   el.className = "pop";
   const extra = p.mean_dNDVI !== undefined
@@ -208,7 +228,7 @@ $("btnDemo").onclick = async () => {
   boxLayer.clearLayers();
   const b = CFG.villianur_bbox;
   if (b) { boxLayer.addLayer(L.rectangle([[b[1], b[0]], [b[3], b[2]]], { color: "#1f6f4a", weight: 1, fill: false, dashArray: "4 4" })); map.fitBounds([[b[1], b[0]], [b[3], b[2]]]); }
-  showResult(fc);
+  showResult(fc); lastScenes = null; lastWarnings = []; lastSource = "Villianur demo"; selected = null;
   summarise(fc, "Villianur study area (pre-computed, 2019&ndash;2020 vs 2025).");
 };
 
@@ -229,6 +249,7 @@ $("btnRun").onclick = async () => {
       clearInterval(timer); $("btnRun").disabled = false;
       showResult(j.result.geojson);
       const sc = j.result.scenes;
+      lastScenes = sc; lastWarnings = j.result.warnings; lastSource = "live analysis"; selected = null;
       const info = `Scenes used: ${sc.before.length} before, ${sc.after.length} after.` +
         (j.result.warnings.length ? "<br><span class='bad'>" + j.result.warnings.map(esc).join("<br>") + "</span>" : "");
       summarise(j.result.geojson, info);
@@ -238,6 +259,35 @@ $("btnRun").onclick = async () => {
     }
   }, 2000);
 };
+
+// ---- assistant ---------------------------------------------------------------
+const chatHistory = [];
+function addMsg(cls, text, src) {
+  const d = document.createElement("div"); d.className = "m " + cls; d.textContent = text;
+  if (src) { const s = document.createElement("small"); s.textContent = src; d.appendChild(s); }
+  $("msgs").appendChild(d); $("msgs").scrollTop = $("msgs").scrollHeight; return d;
+}
+function chatContext() {
+  const patches = lastFC ? lastFC.features.map((f, i) => Object.assign({ id: i + 1 }, f.properties)) : [];
+  return { patches, selected, scenes: lastScenes, warnings: lastWarnings, source: lastSource };
+}
+async function ask(text) {
+  text = text.trim(); if (!text) return;
+  addMsg("u", text); $("q").value = "";
+  const wait = addMsg("a", "Thinking...");
+  try {
+    const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: text, history: chatHistory.slice(-6), context: chatContext() }) });
+    const j = await r.json();
+    wait.remove();
+    if (!r.ok) { addMsg("a", j.detail || "Something went wrong."); return; }
+    addMsg("a", j.answer, j.source === "ai" ? "AI assistant" : "Built-in answer from the map data");
+    chatHistory.push({ role: "user", text }, { role: "assistant", text: j.answer });
+  } catch (e) { wait.remove(); addMsg("a", "Could not reach the server."); }
+}
+$("send").onclick = () => ask($("q").value);
+$("q").addEventListener("keydown", e => { if (e.key === "Enter") ask($("q").value); });
+document.querySelectorAll(".chip").forEach(b => b.onclick = () => ask(b.textContent));
 
 fetch("/api/config").then(r => r.json()).then(c => { CFG = c; $("maxkm").textContent = c.max_area_km2;
   $("before").value = c.default_before.join(", "); $("after").value = c.default_after.join(", "); });

@@ -13,10 +13,17 @@ import uuid
 from pathlib import Path
 
 import yaml
-from fastapi import FastAPI, HTTPException
+try:                                   # read a local .env file if present
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+
+from . import chat as chat_mod
 
 from src.analysis.analyze import (MAX_AREA_KM2, analyze, box_area_km2,
                                   seasonal_windows, windows)
@@ -193,3 +200,31 @@ def verify_export():
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
+
+
+class ChatRequest(BaseModel):
+    message: str
+    history: list[dict] = []
+    context: dict = {}
+
+
+@app.post("/api/chat")
+def chat(req: ChatRequest, request: Request):
+    msg = req.message.strip()[:500]
+    if not msg:
+        raise HTTPException(400, "Please type a question.")
+    client = request.client.host if request.client else "unknown"
+    if not chat_mod.rate_ok(client):
+        raise HTTPException(429, "Too many questions in a short time. Please wait a few minutes.")
+    text, source = chat_mod.answer(msg, req.history, req.context)
+    return {"answer": text, "source": source}
+
+
+@app.get("/api/chat/status")
+def chat_status():
+    return chat_mod.status()
+
+
+@app.get("/api/chat/models")
+def chat_models():
+    return chat_mod.available_models()
