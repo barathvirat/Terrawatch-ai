@@ -80,12 +80,15 @@ Useful scripts (run from the project root): `python -m src.analysis.test_connect
 
 ## Accuracy (Villianur, checked in Google Earth)
 
-Fill in after the verification round:
+24 candidates were checked by hand in Google Earth (history slider). "Real" means a visible change from vegetation or open land to cleared, plotted or built land.
 
-| Confidence | Checked | Real | Not real | Unsure |
-|---|---|---|---|---|
-| High (both methods) | __ | __ | __ | __ |
-| To verify (one method) | __ | __ | __ | __ |
+| Confidence | Checked | Real | Not real | Unsure | Precision (real / decided) |
+|---|---|---|---|---|---|
+| High (both methods) | 10 | 5 | 4 | 1 | 5 / 9 = 56% |
+| To verify (one method) | 14 | 11 | 2 | 1 | 11 / 13 = 85% |
+| **All** | **24** | **16** | **6** | **2** | **16 / 22 = 73%** |
+
+This measures how many flagged candidates were real (precision) on a small, non-random sample (the highest-priority candidates were checked first). It does not measure how many real changes were missed. In this sample "to verify" candidates were real more often than "high confidence" ones, so the tiers describe how the candidates were found (one method or both), not a proven ranking of accuracy.
 
 ## Limitations and responsible use
 
