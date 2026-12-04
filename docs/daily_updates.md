@@ -196,3 +196,22 @@ None.
 
 **In progress:** review-priority score and PDF report; Google Earth check of the 12 largest candidates for the accuracy figure.
 **Next:** accuracy numbers, README, abstract, PPT, final zip.
+
+## Day 10 – 4 December 2026 (Friday)
+
+**Completed**
+- Added a review-priority score (0–100) for every candidate, calculated with a transparent formula from confidence level, area and strength of change. Shown on the map and used to rank the candidate list.
+- Added a candidate list panel beside the map: click an entry to fly to it, open its popup and check it in Google Earth.
+- Added a Download PDF report button: summary, scenes used, top 20 candidates with Google Earth links, verification counts, method and limitations. Fixed a missing `reportlab` package.
+- Checked 24 candidates by hand in Google Earth: 16 real, 6 not real, 2 unsure (73% precision on decided cases). High confidence: 5 / 4 / 1. To verify: 11 / 2 / 1.
+- Finding: one-method ("to verify") candidates were real more often than both-method ("high confidence") ones, so the tiers show how a candidate was found, not a proven accuracy ranking. Sample is small and not random.
+- Wrote the README and `docs/verification_results.md`; renamed the project as a Data Science project.
+
+**In progress**
+- Saved decisions are lost when the free server redeploys (the counts were saved). Considering a download button for decisions.
+
+**Planned for tomorrow**
+- Final numbers and phone check of the live link; then build the coding zip and test it from a clean folder.
+
+**Blockers**
+- Free hosting resets its disk and sleeps after 15 minutes; decisions must be exported straight after checking. Accuracy sample is small (24).
