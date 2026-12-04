@@ -43,6 +43,10 @@
   .sw { width:14px; height:14px; border-radius:3px; border:2px solid; flex:none; }
   #summary { font-size:14px; line-height:1.5; }
   .note { font-size:12px; color:var(--muted); line-height:1.45; margin-top:14px; border-top:1px solid var(--line); padding-top:10px; }
+  #clist { max-height:210px; overflow-y:auto; margin-top:8px; border:1px solid var(--line); border-radius:6px; display:none; }
+  #clist div { padding:6px 8px; font-size:12.5px; cursor:pointer; border-bottom:1px solid var(--line); display:flex; gap:8px; align-items:center; }
+  #clist div:last-child { border-bottom:0; } #clist div:hover { background:var(--bg); }
+  #clist .dot { width:10px; height:10px; border-radius:50%; flex:none; }
   .pop b { display:block; margin-bottom:4px; }
   .pop button { padding:4px 9px; font-size:12px; margin:6px 4px 0 0; }
   .pop .acc { background:#1f6f4a; color:#fff; } .pop .rej { background:#b23a3a; color:#fff; }
@@ -93,6 +97,7 @@
       <div><span class="sw" style="border-color:var(--med);background:#f08c0055"></span>To verify (one method)</div>
       <div><span class="sw" style="border-color:var(--low);background:#e9c46a55"></span>Vegetation loss only (low confidence)</div>
     </div>
+    <div id="clist" title="Click an item to jump to it on the map"></div>
     <button id="btnPdf" style="width:100%;margin-top:10px" disabled>Download PDF report</button>
     <div id="verifysum" class="note" style="display:none"></div>
 
@@ -200,6 +205,22 @@ function showResult(fc) {
       color: COLORS[f.properties.tier] || "#888", weight: 2, fillOpacity: 0.35 }),
     onEachFeature: (f, layer) => layer.bindPopup(() => popup(f.properties))
   }).addTo(map);
+  renderList();
+}
+
+function renderList() {
+  const el = $("clist"); el.innerHTML = "";
+  const items = [];
+  resultLayer.eachLayer(l => { if (l.feature && l.feature.properties.tier !== "low") items.push(l); });
+  items.sort((a, b) => (b.feature.properties.priority || 0) - (a.feature.properties.priority || 0));
+  items.slice(0, 30).forEach((l, i) => {
+    const p = l.feature.properties, d = document.createElement("div");
+    d.innerHTML = `<span class="dot" style="background:${COLORS[p.tier]}"></span><b>${i + 1}</b>
+      <span>${p.area_ha} ha &middot; priority ${p.priority ?? "-"} &middot; ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</span>`;
+    d.onclick = () => { map.setView([p.lat, p.lon], Math.max(map.getZoom(), 17)); l.openPopup(); };
+    el.appendChild(d);
+  });
+  el.style.display = items.length ? "block" : "none";
 }
 
 function summarise(fc, extra) {
