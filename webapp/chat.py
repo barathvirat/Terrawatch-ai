@@ -32,6 +32,8 @@ Rules you must follow:
 - Useful facts: NDVI measures green vegetation (a negative change means less vegetation).
   NDBI rises on built-up or bare soil. A "high confidence" patch was found by two different
   methods; "to verify" by one; "vegetation loss only" often is farming (harvest, crop cycle).
+- "priority" is a 0-100 review-priority score (confidence tier, size, vegetation loss, bare/built-up
+  signal): higher means check it earlier. It is not a probability of wrongdoing.
 - Suggest how to check: open the coordinates in Google Earth and use the history slider.
 - Results were only checked around Villianur, Puducherry; elsewhere they are less reliable.
 
@@ -62,7 +64,8 @@ def build_context(raw):
             patches.append({"id": p.get("id"), "tier": str(p.get("tier", "medium")),
                             "area_ha": float(p.get("area_ha", 0)),
                             "lat": float(p["lat"]), "lon": float(p["lon"]),
-                            "mean_dNDVI": p.get("mean_dNDVI"), "mean_dNDBI": p.get("mean_dNDBI")})
+                            "mean_dNDVI": p.get("mean_dNDVI"), "mean_dNDBI": p.get("mean_dNDBI"),
+                            "priority": p.get("priority")})
         except (KeyError, TypeError, ValueError):
             continue
     counts = {"high": 0, "medium": 0, "low": 0}
@@ -100,9 +103,13 @@ def rank_gemini_models(names):
 
     bad = ("image", "tts", "audio", "live", "embedding", "vision", "robotics", "computer", "thinking")
     flash = [n for n in names if "flash" in n and not any(b in n for b in bad)]
-    tier = lambda n: (1 if re.search(r"preview|exp", n) else 0) + (2 if "lite" in n else 0)
-    ranked = sorted(flash, key=lambda n: (tier(n), -version(n), len(n)))
-    return ranked[:5] or [n for n in names if n.startswith("gemini")][:3]
+    plain = sorted([n for n in flash if "lite" not in n and not re.search(r"preview|exp", n)],
+                   key=lambda n: (-version(n), len(n)))
+    lite = sorted([n for n in flash if "lite" in n and not re.search(r"preview|exp", n)],
+                  key=lambda n: (-version(n), len(n)))
+    rest = [n for n in flash if n not in plain and n not in lite]
+    ranked = plain[:3] + lite[:3] + rest[:1]        # busy flagship models first, lighter ones as backup
+    return ranked or [n for n in names if n.startswith("gemini")][:3]
 
 
 def pick_gemini_model(names):
@@ -121,7 +128,8 @@ def pick_gemini_model(names):
 
 
 def _fmt(p):
-    return f"{p['area_ha']} ha at {p['lat']:.5f}, {p['lon']:.5f}"
+    pr = f", review priority {p['priority']}" if p.get("priority") is not None else ""
+    return f"{p['area_ha']} ha at {p['lat']:.5f}, {p['lon']:.5f}{pr}"
 
 
 def _has(m, *patterns):
@@ -180,9 +188,12 @@ def rule_answer(msg, ctx):
     if _has(m, "how many", "count", "total", "summary", "found", "number"):
         return (f"{ctx['total']} candidates: {c.get('high', 0)} high confidence, "
                 f"{c.get('medium', 0)} to verify, {c.get('low', 0)} vegetation loss only.")
-    if _has(m, "largest", "biggest", "top", "first", "which", "where", "list"):
+    if _has(m, "priority", "score", "first", "largest", "biggest", "top", "which", "where", "list"):
         want = "high" if _has(m, "high") else None
-        pool = [p for p in top if want is None or p["tier"] == want][:3]
+        pool = [p for p in top if want is None or p["tier"] == want]
+        if _has(m, "priority", "score", "first"):
+            pool = sorted(pool, key=lambda p: -(p.get("priority") or 0))
+        pool = pool[:3]
         if not pool:
             return "There are none in that group."
         return "Top candidates: " + "; ".join(f"#{p['id']} ({p['tier']}): {_fmt(p)}" for p in pool) + "."

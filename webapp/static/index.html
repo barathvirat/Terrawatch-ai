@@ -93,6 +93,7 @@
       <div><span class="sw" style="border-color:var(--med);background:#f08c0055"></span>To verify (one method)</div>
       <div><span class="sw" style="border-color:var(--low);background:#e9c46a55"></span>Vegetation loss only (low confidence)</div>
     </div>
+    <button id="btnPdf" style="width:100%;margin-top:10px" disabled>Download PDF report</button>
     <div id="verifysum" class="note" style="display:none"></div>
 
     <h2>Ask the assistant</h2>
@@ -176,6 +177,7 @@ function popup(p) {
   const extra = p.mean_dNDVI !== undefined
     ? `<div>Vegetation change (NDVI): ${p.mean_dNDVI}</div><div>Built-up change (NDBI): ${p.mean_dNDBI}</div>` : "";
   el.innerHTML = `<b>${esc(p.label)}</b><div>Area: ${p.area_ha} ha</div>${extra}
+    ${p.priority !== undefined ? `<div>Review priority: <b>${p.priority}</b> (${p.priority_label})</div>` : ""}
     <div>${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</div>
     <button class="acc">Accept</button><button class="rej">Reject</button><button class="uns">Unsure</button>
     <div class="said" style="font-size:12px;margin-top:4px"></div>`;
@@ -229,6 +231,7 @@ $("btnDemo").onclick = async () => {
   const b = CFG.villianur_bbox;
   if (b) { boxLayer.addLayer(L.rectangle([[b[1], b[0]], [b[3], b[2]]], { color: "#1f6f4a", weight: 1, fill: false, dashArray: "4 4" })); map.fitBounds([[b[1], b[0]], [b[3], b[2]]]); }
   showResult(fc); lastScenes = null; lastWarnings = []; lastSource = "Villianur demo"; selected = null;
+  $("btnPdf").disabled = false; lastRun = { box: CFG.villianur_bbox, before: [2019, 2020], after: [2025], mode: "" };
   summarise(fc, "Villianur study area (pre-computed, 2019&ndash;2020 vs 2025).");
 };
 
@@ -250,6 +253,7 @@ $("btnRun").onclick = async () => {
       showResult(j.result.geojson);
       const sc = j.result.scenes;
       lastScenes = sc; lastWarnings = j.result.warnings; lastSource = "live analysis"; selected = null;
+      $("btnPdf").disabled = false; lastRun = { box: body.bbox, before: body.before_years, after: body.after_years, mode: body.mode };
       const info = `Scenes used: ${sc.before.length} before, ${sc.after.length} after.` +
         (j.result.warnings.length ? "<br><span class='bad'>" + j.result.warnings.map(esc).join("<br>") + "</span>" : "");
       summarise(j.result.geojson, info);
@@ -258,6 +262,24 @@ $("btnRun").onclick = async () => {
       $("summary").innerHTML = "<span class='bad'>" + esc(j.error) + "</span>";
     }
   }, 2000);
+};
+
+// ---- PDF report --------------------------------------------------------------
+let lastRun = { box: null, before: [], after: [], mode: "" };
+$("btnPdf").onclick = async () => {
+  if (!lastFC) return;
+  $("btnPdf").disabled = true; $("btnPdf").textContent = "Building report...";
+  const c = chatContext();
+  const body = { patches: c.patches, scenes: c.scenes, warnings: c.warnings, source: c.source,
+                 box: lastRun.box || CFG.villianur_bbox, before_years: lastRun.before, after_years: lastRun.after, mode: lastRun.mode };
+  try {
+    const r = await fetch("/api/report", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(r.status);
+    const url = URL.createObjectURL(await r.blob());
+    const a = document.createElement("a"); a.href = url; a.download = "terrawatch_report.pdf"; a.click();
+    URL.revokeObjectURL(url);
+  } catch (e) { alert("Could not build the report."); }
+  $("btnPdf").textContent = "Download PDF report"; $("btnPdf").disabled = false;
 };
 
 // ---- assistant ---------------------------------------------------------------

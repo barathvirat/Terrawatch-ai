@@ -101,6 +101,21 @@ def load_scenes(chosen, grid):
         return list(ex.map(one, chosen))
 
 
+def priority_score(tier, area_ha, dndvi=None, dndbi=None):
+    """0-100 score for which candidate to review first. Transparent, not machine learning:
+    confidence tier (10-50) + size (up to 25) + vegetation loss (up to 15) + bare/built-up
+    signal (up to 10). Missing values count as the middle of their range."""
+    base = {"high": 50, "medium": 30}.get(tier, 10)
+    size = min(max(area_ha, 0) / 1.5, 1) * 25
+    veg = 7.5 if dndvi is None else min(abs(min(dndvi, 0)) / 0.6, 1) * 15
+    bui = 5 if dndbi is None else min(max(dndbi, 0) / 0.3, 1) * 10
+    return int(round(base + size + veg + bui))
+
+
+def priority_label(score):
+    return "High" if score >= 65 else "Medium" if score >= 40 else "Low"
+
+
 def to_geojson(rows, classes, grid):
     """One polygon per patch, in lon/lat, with its numbers as properties."""
     crs, transform, _, _ = grid
@@ -125,7 +140,10 @@ def to_geojson(rows, classes, grid):
             "area_ha": round(d["area_m2"] / 1e4, 2),
             "mean_dNDVI": round(d["mean_dNDVI"], 3),
             "mean_dNDBI": round(d["mean_dNDBI"], 3),
+            "priority": priority_score(d.get("tier", "medium"), d["area_m2"] / 1e4,
+                                       d["mean_dNDVI"], d["mean_dNDBI"]),
             "lon": d["lon"], "lat": d["lat"]}})
+        feats[-1]["properties"]["priority_label"] = priority_label(feats[-1]["properties"]["priority"])
     return {"type": "FeatureCollection", "features": feats}
 
 

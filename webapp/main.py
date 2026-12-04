@@ -19,14 +19,15 @@ try:                                   # read a local .env file if present
 except ImportError:
     pass
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import chat as chat_mod
+from . import report as report_mod
 
 from src.analysis.analyze import (MAX_AREA_KM2, analyze, box_area_km2,
-                                  seasonal_windows, windows)
+                                  priority_label, priority_score, seasonal_windows, windows)
 
 ROOT = Path(__file__).resolve().parent
 cfg = yaml.safe_load(open("config.yaml"))
@@ -87,6 +88,8 @@ def demo():
                       "geometry": {"type": "Point",
                                    "coordinates": [float(r["lon"]), float(r["lat"])]},
                       "properties": {"tier": tier, "area_ha": float(r["area_ha"]),
+                                     "priority": priority_score(tier, float(r["area_ha"])),
+                                     "priority_label": priority_label(priority_score(tier, float(r["area_ha"]))),
                                      "lat": float(r["lat"]), "lon": float(r["lon"]),
                                      "label": "High confidence (both methods agree)"
                                      if tier == "high" else "To verify (one method)"}})
@@ -228,3 +231,21 @@ def chat_status():
 @app.get("/api/chat/models")
 def chat_models():
     return chat_mod.available_models()
+
+
+class ReportRequest(BaseModel):
+    patches: list[dict] = []
+    scenes: dict | None = None
+    warnings: list[str] = []
+    source: str = ""
+    box: list[float] | None = None
+    before_years: list[int] = []
+    after_years: list[int] = []
+    mode: str = ""
+
+
+@app.post("/api/report")
+def make_report(req: ReportRequest):
+    pdf = report_mod.build_pdf(req.model_dump(), verify_summary())
+    return Response(content=pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": 'attachment; filename="terrawatch_report.pdf"'})
