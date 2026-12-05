@@ -1,0 +1,11 @@
+TerraWatch AI: Intelligent Land Transformation & Illegal Development Detection
+Author: Barath (Data Science project)
+
+Live deployment: https://terrawatch-ai-pbhh.onrender.com
+
+Note: this is on free hosting. If the site has been idle, the first visit can take
+about a minute to wake up. The Villianur demo loads first; you can also draw a
+box anywhere on the map to run a new analysis.
+
+How to run locally: see README.md (pip install -r requirements-web.txt, then
+uvicorn webapp.main:app).
