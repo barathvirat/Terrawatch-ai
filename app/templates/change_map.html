@@ -1,7 +1,0 @@
-{% extends "base.html" %}
-{% block content %}
-<p>Detected potential changes for <b>{{ config.region.name }}</b>.</p>
-<div id="map"></div>
-<p id="status" class="muted"></p>
-{% endblock %}
-{% block scripts %}<script>initMap("map", "/api/changes");</script>{% endblock %}

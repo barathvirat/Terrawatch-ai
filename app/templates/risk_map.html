@@ -1,7 +1,0 @@
-{% extends "base.html" %}
-{% block content %}
-<p>Estimated future land-transformation risk for <b>{{ config.region.name }}</b>.</p>
-<div id="map"></div>
-<p id="status" class="muted"></p>
-{% endblock %}
-{% block scripts %}<script>initMap("map", "/api/risk");</script>{% endblock %}
