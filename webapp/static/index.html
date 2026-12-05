@@ -134,7 +134,10 @@ const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Wo
   { maxZoom: 19, attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics" }).addTo(map);
 const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
   { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" });
-L.control.layers({ "Satellite": sat, "Streets": osm }).addTo(map);
+map.createPane("labels"); map.getPane("labels").style.zIndex = 300; map.getPane("labels").style.pointerEvents = "none";
+const places = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+  { maxZoom: 19, pane: "labels", attribution: "Labels &copy; Esri" }).addTo(map);
+L.control.layers({ "Satellite": sat, "Streets": osm }, { "Place names": places }).addTo(map);
 
 const boxLayer = new L.FeatureGroup().addTo(map);
 let resultLayer = null, currentBox = null;
