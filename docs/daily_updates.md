@@ -255,3 +255,23 @@ None.
 
 **Blockers**
 - Free hosting resets its disk and sleeps after 15 minutes, so the first visit can be slow. Accuracy sample is small (24).
+
+## Day 13 – 7 December 2026 (Monday)
+
+**Completed**
+- Built the final coding zip (`TerraWatch_AI_Code.zip`): one top folder with `config.yaml`, about 3 MB, with no `.env`, `.venv`, `.npz`, `.git` or `__pycache__` files; a scan of all files found no API keys.
+- Removed about 50 empty placeholder files and folders (notebooks, tests, risk, classification and others) so the repository contains only the working code; the app was re-tested after the removal.
+- Pushed the cleanup to GitHub; Render redeployed automatically and the live site is running the cleaned code.
+- Checked the full git history for secrets (.env, API keys, passwords) before making the repository public; only the empty `.env.example` template was found.
+- Made the GitHub repository public and added `DEPLOYMENT_LINK.txt` with the live link to the zip.
+- Added slides with the candidate popup and the PDF report; the presentation now has 12 slides. Corrected the Quick and Full mode time labels in the app to match real run times.
+
+**In progress**
+- Practising the 3-minute talk and preparing answers to likely questions (why one-method candidates were real more often, how clouds are handled, limits of the 24-sample check).
+
+**Planned for tomorrow**
+- Final read-through of the abstract, slides and README to make sure the numbers match (24 checked, 16 of 22 real, 73% precision).
+- Spare days 8–9 Dec; open the live link once before submitting; submit the coding zip, PPT, abstract and deployment link on 10 Dec.
+
+**Blockers**
+- Free hosting sleeps after 15 minutes, so the first visit can take about a minute; the accuracy sample is small (24).
