@@ -235,3 +235,23 @@ None.
 
 **Blockers**
 - Free hosting resets its disk and sleeps after 15 minutes, so the first visit can be slow. Accuracy sample is small (24).
+
+## Day 12 – 6 December 2026 (Sunday)
+
+**Completed**
+- Tested the project from a clean folder: downloaded the repo as a ZIP, created a new virtual environment, installed `requirements-web.txt` and ran the app; the map, candidate list, PDF report and a Quick-mode analysis worked.
+- Found that the GitHub ZIP contains the project inside a second folder of the same name; the final coding zip will use the inner folder so `config.yaml` is at the top level.
+- Added a slide to the presentation showing the PDF report (top candidates with Google Earth links) and explaining the 0–100 priority score; the deck now has 11 slides.
+- Checked that the figures match across the abstract, slides and README: 24 candidates checked, 16 of 22 decided were real (73% precision).
+- Updated my resume to describe TerraWatch AI and the heart disease model as internship projects, with links.
+- Planned the steps to make the GitHub repository public after checking its history for secrets (.env, API keys).
+
+**In progress**
+- Making the repository public after the secret checks; taking a screenshot of a candidate popup with its priority score for the slides; practising the 3-minute talk.
+
+**Planned for tomorrow**
+- Build the final coding zip (inner folder, no `.env`, `.venv` or `.npz` files) and test it once more from a clean folder (7 Dec).
+- Spare days 8–9 Dec for fixes; submit the coding zip, PPT, abstract and deployment link on 10 Dec.
+
+**Blockers**
+- Free hosting resets its disk and sleeps after 15 minutes, so the first visit can be slow. Accuracy sample is small (24).
