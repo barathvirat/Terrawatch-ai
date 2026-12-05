@@ -215,3 +215,23 @@ None.
 
 **Blockers**
 - Free hosting resets its disk and sleeps after 15 minutes; decisions must be exported straight after checking. Accuracy sample is small (24).
+
+## Day 11 – 5 December 2026 (Saturday)
+
+**Completed**
+- Wrote the one-page abstract using the verified numbers: 16 of 22 decided candidates real (73% precision).
+- Built the 10-slide presentation: problem, data, pipeline, two methods and lessons, web app, accuracy chart, limitations, future work.
+- Added a screenshot of the live app (42 Villianur candidates, candidate list, PDF button) to the web application slide.
+- Opened the live link on a phone: the map, drawing a box and the assistant all work on mobile.
+- Pushed the Day 10 work (priority score, PDF report, candidate list, README, verification record) to GitHub; the live site redeployed correctly.
+- Reviewed how to present the accuracy result honestly: tiers show how a candidate was found, not a proven accuracy ranking.
+
+**In progress**
+- Reading the abstract and slides once to adjust wording; adding more screenshots (popup with priority score, PDF report) and practising the 3-minute talk.
+
+**Planned for tomorrow**
+- Final numbers check and a last test of the live link (6 Dec).
+- Build the coding zip from GitHub and test it from a clean folder (7 Dec); spare days 8 to 9; submit on 10 Dec.
+
+**Blockers**
+- Free hosting resets its disk and sleeps after 15 minutes, so the first visit can be slow. Accuracy sample is small (24).
