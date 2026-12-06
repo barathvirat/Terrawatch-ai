@@ -275,3 +275,23 @@ None.
 
 **Blockers**
 - Free hosting sleeps after 15 minutes, so the first visit can take about a minute; the accuracy sample is small (24).
+
+## Day 14 – 8 December 2026 (Tuesday)
+
+**Completed**
+- Added place names (Esri reference labels) to the satellite map so towns, villages and roads are visible; the labels sit below the candidate shapes and can be switched off from the layer button. Updated the code zip to match the live site.
+- Wrote a one-page technical stack document covering language, satellite data, geospatial processing, analysis methods, backend, frontend, AI assistant, reports, deployment and tools.
+- Wrote a speaking script for the 12-slide presentation (about 3.5 to 4 minutes) with nine likely questions and answers, including why this is a data science project without a trained model.
+- Prepared the live demo plan: wake the server, open one candidate and check it in Google Earth, draw a new box in Quick mode, ask the assistant, download the PDF, then return to the accuracy slide.
+- Listed future enhancements: a larger random verification sample, a recall estimate, a classifier trained on the verified labels, Sentinel-1 radar, land-record overlay, alerts, and a database for saved decisions.
+- Updated the resume with TerraWatch AI and the heart disease prediction model as internship projects, with links.
+
+**In progress**
+- Practising the talk and the live demo with a timer; taking new screenshots with place names for the slides.
+
+**Planned for tomorrow**
+- Final checks on the live site and the four submission files; read the numbers once across the abstract, slides and README (9 Dec).
+- Submit the coding zip, PPT, abstract and deployment link on 10 Dec.
+
+**Blockers**
+- Free hosting sleeps after 15 minutes, so the first visit can take about a minute; the accuracy sample is small (24).
