@@ -295,3 +295,23 @@ None.
 
 **Blockers**
 - Free hosting sleeps after 15 minutes, so the first visit can take about a minute; the accuracy sample is small (24).
+
+## Day 15 – 9 December 2026 (Wednesday)
+
+**Completed**
+- Designed and built a landing page (white with the project's green) that explains what TerraWatch AI is, how to use it in six steps, the colour key and the Villianur results; the main link now opens the landing page and the map moved to `/app`.
+- Added an "About this project" link in the map page that returns to the landing page, and checked the landing page on desktop and phone sizes with no sideways scrolling.
+- Wrote a user guide document with the eight steps, the colour key and notes on responsible use.
+- Rebuilt the final coding zip with the landing page, place names and corrected time labels; checked it: one top folder, about 3 MB, no `.env`, `.venv`, `__pycache__` or API keys.
+- Prepared answers for the presentation and interviews: a data science interview Q&A document (66 questions), a Tamil explanation of the project, and explanations of NDVI, NDBI, NDWI, candidates and the technical stack.
+- Checked the submission set: coding zip, 12-slide presentation, abstract and deployment link.
+
+**In progress**
+- Pushing the landing page to GitHub so the live site shows it, after testing it locally.
+
+**Planned for tomorrow**
+- Open the live link once more and confirm the landing page, the map and the assistant load.
+- Submit the coding zip, PPT, abstract and deployment link on 10 Dec.
+
+**Blockers**
+- Free hosting sleeps after 15 minutes, so the first visit can take about a minute. Accuracy sample is small (24).
