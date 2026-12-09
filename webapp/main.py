@@ -61,7 +61,12 @@ class Verification(BaseModel):
 
 
 @app.get("/")
-def index():
+def landing():
+    return FileResponse(ROOT / "static" / "landing.html")
+
+
+@app.get("/app")
+def map_app():
     return FileResponse(ROOT / "static" / "index.html")
 
 
