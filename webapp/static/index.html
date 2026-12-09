@@ -57,6 +57,15 @@
   .m small { display:block; color:var(--muted); margin-top:3px; font-size:11px; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 0; }
   .chips button { font-size:12px; padding:4px 8px; border-radius:14px; }
+  #side { font-size:14.5px; }
+  button:hover:not(:disabled) { filter:brightness(.95); }
+  button:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  button.primary:hover:not(:disabled) { filter:brightness(1.1); }
+  .welcome { background:#e8f3ec; border:1px solid #c5dccf; border-radius:10px; padding:12px 14px; margin-bottom:14px; color:#17231c; }
+  .welcome b.t { display:block; font-size:15px; margin-bottom:6px; color:#154a32; }
+  .welcome ol { margin:0 0 8px; padding-left:20px; line-height:1.5; }
+  .welcome button { background:#1f6f4a; color:#fff; border-color:#1f6f4a; padding:5px 14px; }
+  .hint { font-size:12px; color:var(--muted); margin-top:5px; }
   @media (max-width: 760px) { main { flex-direction:column-reverse; } #side { width:100%; max-height:48vh; border-right:0; border-top:1px solid var(--line);} }
 </style>
 </head>
@@ -68,42 +77,53 @@
 </header>
 <main>
   <div id="side">
-    <h2>1. Choose an area</h2>
-    <div class="row">
-      <button id="btnDraw">Draw a box</button>
-      <button id="btnDemo">Villianur demo</button>
+    <div class="welcome" id="welcome">
+      <b class="t">&#128075; New here? Start in 3 steps</b>
+      <ol>
+        <li>Press <b>Villianur example</b> to see 42 sample places on the map.</li>
+        <li>Click a dot or a list item, check it in Google Earth, then press Accept, Reject or Unsure.</li>
+        <li>Want your own area? Press <b>Draw a box</b>, pick the years, then <b>Analyse this area</b>.</li>
+      </ol>
+      <button id="welcomeClose" type="button">Got it</button>
     </div>
-    <div id="boxinfo">Draw a rectangle on the map (max <span id="maxkm">25</span> km&sup2;).</div>
+    <h2>1. Pick a place</h2>
+    <div class="row">
+      <button id="btnDraw">&#9999;&#65039; Draw a box</button>
+      <button id="btnDemo">&#128506;&#65039; Villianur example</button>
+    </div>
+    <div id="boxinfo">Press <b>Draw a box</b>, then drag a rectangle on the map (up to <span id="maxkm">25</span> km&sup2;).</div>
 
-    <h2>2. Choose periods</h2>
-    <label for="before">Before (years, 2019 or later)</label>
+    <h2>2. Pick the years</h2>
+    <label for="before">Earlier years (2019 or later)</label>
     <input id="before" type="text" value="2019, 2020">
-    <label for="after">After (latest year)</label>
+    <label for="after">Later year (the latest you want to compare)</label>
     <input id="after" type="text" value="2025">
-    <label>Mode</label>
+    <label>How careful should it be?</label>
     <label style="display:flex;gap:6px;align-items:center;color:var(--ink);margin:3px 0">
-      <input type="radio" name="mode" value="quick" checked> Quick (about 15 s to 2 min, January&ndash;March scenes)</label>
+      <input type="radio" name="mode" value="quick" checked> <span><b>Quick</b>: faster, uses January&ndash;March images (about 15 s to 2 min)</span></label>
     <label style="display:flex;gap:6px;align-items:center;color:var(--ink);margin:3px 0">
-      <input type="radio" name="mode" value="full"> Full (about 35 s to 7 min, all seasons, confidence tiers)</label>
+      <input type="radio" name="mode" value="full"> <span><b>Full</b>: more careful, uses all seasons (about 35 s to 7 min)</span></label>
     <button id="btnRun" class="primary" disabled>Analyse this area</button>
+    <div class="hint">This button turns on after you draw a box of the right size.</div>
     <div id="log"></div>
 
-    <h2>Results</h2>
-    <div id="summary">Nothing analysed yet.</div>
+    <h2>3. Results</h2>
+    <div id="summary">Nothing here yet. Press <b>Villianur example</b> to see a sample, or draw a box and press <b>Analyse this area</b>.</div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--ink)">
-      <input type="checkbox" id="showLow"> Show low-confidence patches (vegetation loss only)
+      <input type="checkbox" id="showLow"> Also show weak signals (plants lost only)
     </label>
     <div class="legend" style="margin-top:8px">
-      <div><span class="sw" style="border-color:var(--high);background:#d6282855"></span>High confidence (both methods agree)</div>
-      <div><span class="sw" style="border-color:var(--med);background:#f08c0055"></span>To verify (one method)</div>
-      <div><span class="sw" style="border-color:var(--low);background:#e9c46a55"></span>Vegetation loss only (low confidence)</div>
+      <div><span class="sw" style="border-color:var(--high);background:#d6282855"></span>Red: strongest signal (both methods agree)</div>
+      <div><span class="sw" style="border-color:var(--med);background:#f08c0055"></span>Orange: worth checking (one method)</div>
+      <div><span class="sw" style="border-color:var(--low);background:#e9c46a55"></span>Yellow: weak signal (plants lost only)</div>
     </div>
     <div id="clist" title="Click an item to jump to it on the map"></div>
     <button id="btnPdf" style="width:100%;margin-top:10px" disabled>Download PDF report</button>
     <div id="verifysum" class="note" style="display:none"></div>
 
     <h2>Ask the assistant</h2>
-    <div id="msgs"><div class="m a">Hi! Run the demo or analyse an area, then ask me about the candidates. Click a shape first to ask about that one.</div></div>
+    <div class="hint" style="margin:-2px 0 6px">Not sure what something means? Just ask.</div>
+    <div id="msgs"><div class="m a">Hi! I can explain the results in simple words. Open the example or analyse an area, then ask me anything. Tip: click a dot first to ask about that place.</div></div>
     <div class="row"><input id="q" type="text" placeholder="e.g. Why was this flagged?" maxlength="500"><button id="send" style="flex:none">Ask</button></div>
     <div class="chips">
       <button class="chip">How many candidates?</button>
@@ -114,9 +134,9 @@
     </div>
 
     <div class="note">
-      These are <b>potential changes, not proof</b>. Click a shape to see its details and mark it
-      Accept, Reject or Unsure after you have checked it. Settings were checked only around
-      Villianur, Puducherry, so results elsewhere are less reliable. Clouds, crop cycles and
+      Good to know: these are <b>possible changes, not proof</b>. Please check each place yourself
+      (Google Earth is a good way), then mark it Accept, Reject or Unsure. The settings were tested
+      around Villianur, Puducherry, so results elsewhere are less reliable. Clouds, crop cycles and
       harvesting can look like change.
     </div>
   </div>
@@ -160,8 +180,8 @@ function setBox(b) {
   currentBox = b;
   const a = areaKm2(b), okSize = a <= CFG.max_area_km2 && a >= 0.5;
   $("boxinfo").innerHTML = okSize
-    ? `<span class="ok">Box: ${a.toFixed(1)} km&sup2;</span>`
-    : `<span class="bad">Box: ${a.toFixed(1)} km&sup2; &mdash; must be between 0.5 and ${CFG.max_area_km2} km&sup2;.</span>`;
+    ? `<span class="ok">&#10003; Box is ${a.toFixed(1)} km&sup2;. Ready: now press Analyse this area.</span>`
+    : `<span class="bad">That box is ${a.toFixed(1)} km&sup2;. Please draw one between 0.5 and ${CFG.max_area_km2} km&sup2;.</span>`;
   $("btnRun").disabled = !okSize;
 }
 
@@ -233,6 +253,7 @@ function summarise(fc, extra) {
   let h = `<b>${fc.features.length}</b> candidates:<br>` +
     `${c.high} high confidence, ${c.medium} to verify, ${c.low} vegetation loss only.`;
   if (extra) h += "<br>" + extra;
+  h += "<br><small style='color:var(--muted)'>Tip: click a dot or a list item to see details.</small>";
   $("summary").innerHTML = h;
 }
 
@@ -265,7 +286,7 @@ $("btnRun").onclick = async () => {
   const body = { bbox: currentBox, before_years: years($("before").value), after_years: years($("after").value),
                  mode: document.querySelector("input[name=mode]:checked").value };
   const log = $("log"); log.style.display = "block"; log.textContent = "Starting...\n";
-  $("btnRun").disabled = true; $("summary").textContent = "Working... this can take a few minutes.";
+  $("btnRun").disabled = true; $("summary").textContent = "Working on it... please keep this page open. This can take a few minutes.";
   const r = await fetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (!r.ok) { const e = await r.json(); log.textContent = "Problem: " + (e.detail || r.status); $("btnRun").disabled = false; $("summary").textContent = "Not analysed."; return; }
   const { job_id } = await r.json();
@@ -339,6 +360,13 @@ document.querySelectorAll(".chip").forEach(b => b.onclick = () => ask(b.textCont
 fetch("/api/config").then(r => r.json()).then(c => { CFG = c; $("maxkm").textContent = c.max_area_km2;
   $("before").value = c.default_before.join(", "); $("after").value = c.default_after.join(", "); });
 loadVerifySummary();
+</script>
+<script>
+(function () {
+  var w = document.getElementById("welcome"), b = document.getElementById("welcomeClose");
+  try { if (localStorage.getItem("tw_welcome_closed") === "1") w.style.display = "none"; } catch (e) {}
+  b.onclick = function () { w.style.display = "none"; try { localStorage.setItem("tw_welcome_closed", "1"); } catch (e) {} };
+})();
 </script>
 </body>
 </html>
