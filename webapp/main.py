@@ -23,6 +23,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from . import auth
 from . import chat as chat_mod
 from . import report as report_mod
 
@@ -63,6 +64,68 @@ class Verification(BaseModel):
 @app.get("/")
 def landing():
     return FileResponse(ROOT / "static" / "landing.html")
+
+
+@app.get("/login")
+def login_page():
+    return FileResponse(ROOT / "static" / "login.html")
+
+
+def _visitor(request: Request):
+    fwd = request.headers.get("x-forwarded-for", "")
+    return (fwd.split(",")[0].strip() or (request.client.host if request.client else "?"))
+
+
+def _session(request: Request):
+    return auth.read_token(request.cookies.get(auth.COOKIE))
+
+
+def _set_cookie(resp, token, request: Request):
+    secure = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
+    resp.set_cookie(auth.COOKIE, token, max_age=auth.MAX_AGE, httponly=True,
+                    samesite="lax", secure=secure, path="/")
+
+
+class LoginBody(BaseModel):
+    username: str = ""
+    password: str = ""
+
+
+@app.post("/api/login")
+def api_login(body: LoginBody, request: Request):
+    if not auth.configured():
+        raise HTTPException(503, "Login is not set up on this server. Please continue as a guest.")
+    who = _visitor(request)
+    if not auth.allowed(who):
+        raise HTTPException(429, "Too many wrong attempts. Please wait 10 minutes and try again.")
+    if not auth.check_credentials(body.username.strip(), body.password):
+        auth.record_fail(who)
+        raise HTTPException(401, "Wrong username or password.")
+    auth.clear_fails(who)
+    resp = Response(content=json.dumps({"ok": True, "role": "user"}), media_type="application/json")
+    _set_cookie(resp, auth.make_token("user", auth.configured_name()), request)
+    return resp
+
+
+@app.post("/api/guest")
+def api_guest(request: Request):
+    resp = Response(content=json.dumps({"ok": True, "role": "guest"}), media_type="application/json")
+    _set_cookie(resp, auth.make_token("guest", "guest"), request)
+    return resp
+
+
+@app.post("/api/logout")
+def api_logout():
+    resp = Response(content=json.dumps({"ok": True}), media_type="application/json")
+    resp.delete_cookie(auth.COOKIE, path="/")
+    return resp
+
+
+@app.get("/api/me")
+def api_me(request: Request):
+    s = _session(request)
+    return {"role": s["role"] if s else None, "name": s["name"] if s else None,
+            "login_enabled": auth.configured()}
 
 
 @app.get("/app")
@@ -172,7 +235,12 @@ def job_status(job_id: str):
 
 
 @app.post("/api/verify")
-def verify(v: Verification):
+def verify(v: Verification, request: Request):
+    # Only enforced when APP_USERNAME and APP_PASSWORD are set; otherwise the app works as before.
+    if auth.configured():
+        s = _session(request)
+        if not s or s["role"] != "user":
+            raise HTTPException(401, "Please log in to save decisions.")
     if v.decision not in ("accept", "reject", "unsure"):
         raise HTTPException(400, "decision must be accept, reject or unsure")
     VERIFY_FILE.parent.mkdir(parents=True, exist_ok=True)
