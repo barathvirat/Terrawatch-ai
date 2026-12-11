@@ -66,6 +66,11 @@ def landing():
     return FileResponse(ROOT / "static" / "landing.html")
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return FileResponse(ROOT / "static" / "favicon.ico", media_type="image/x-icon")
+
+
 @app.get("/login")
 def login_page():
     return FileResponse(ROOT / "static" / "login.html")
