@@ -37,8 +37,13 @@ class UserError(Exception):
 
 # ---- which storage is on -----------------------------------------------------
 def _supabase():
-    url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
-    key = os.environ.get("SUPABASE_KEY", "").strip()
+    url = os.environ.get("SUPABASE_URL", "").strip().strip("\"'")
+    key = os.environ.get("SUPABASE_KEY", "").strip().strip("\"'")
+    if url and "://" not in url:
+        url = "https://" + url
+    p = urllib.parse.urlparse(url)
+    if p.scheme and p.netloc:
+        url = f"{p.scheme}://{p.netloc}"             # drop any extra path such as /rest/v1
     return (url, key) if url and key else None
 
 
