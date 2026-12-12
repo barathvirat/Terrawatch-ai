@@ -24,6 +24,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import auth
+from . import users
 from . import chat as chat_mod
 from . import report as report_mod
 
@@ -96,20 +97,60 @@ class LoginBody(BaseModel):
     password: str = ""
 
 
+class SignupBody(BaseModel):
+    name: str = ""
+    email: str = ""
+    organisation: str = ""
+    role: str = ""
+    password: str = ""
+    agree: bool = False
+
+
+def _json_cookie(payload, token, request):
+    resp = Response(content=json.dumps(payload), media_type="application/json")
+    _set_cookie(resp, token, request)
+    return resp
+
+
+@app.post("/api/signup")
+def api_signup(body: SignupBody, request: Request):
+    if not users.configured():
+        raise HTTPException(503, "Sign-up is not set up on this server. Please continue as a guest.")
+    if not body.agree:
+        raise HTTPException(400, "Please tick the box to agree that your details are stored.")
+    who = "signup:" + _visitor(request)
+    if not auth.allowed(who):
+        raise HTTPException(429, "Too many sign-up attempts. Please wait 10 minutes and try again.")
+    auth.record_fail(who)                       # every attempt counts, so the form cannot be flooded
+    try:
+        u = users.create_user(body.name, body.email, body.organisation, body.role, body.password)
+    except users.UserError as e:
+        raise HTTPException(e.status, str(e))
+    return _json_cookie({"ok": True, "role": "user", "name": u["name"]},
+                        auth.make_token("user", u["name"]), request)
+
+
 @app.post("/api/login")
 def api_login(body: LoginBody, request: Request):
-    if not auth.configured():
+    if not (auth.configured() or users.configured()):
         raise HTTPException(503, "Login is not set up on this server. Please continue as a guest.")
     who = _visitor(request)
     if not auth.allowed(who):
         raise HTTPException(429, "Too many wrong attempts. Please wait 10 minutes and try again.")
-    if not auth.check_credentials(body.username.strip(), body.password):
+    name = None
+    if auth.configured() and auth.check_credentials(body.username.strip(), body.password):
+        name = auth.configured_name()           # the shared reviewer account
+    elif users.configured():
+        try:
+            u = users.check_login(body.username, body.password)
+        except users.UserError as e:
+            raise HTTPException(e.status, str(e))
+        name = u["name"] if u else None
+    if not name:
         auth.record_fail(who)
-        raise HTTPException(401, "Wrong username or password.")
+        raise HTTPException(401, "Wrong email or password.")
     auth.clear_fails(who)
-    resp = Response(content=json.dumps({"ok": True, "role": "user"}), media_type="application/json")
-    _set_cookie(resp, auth.make_token("user", auth.configured_name()), request)
-    return resp
+    return _json_cookie({"ok": True, "role": "user", "name": name}, auth.make_token("user", name), request)
 
 
 @app.post("/api/guest")
@@ -130,7 +171,8 @@ def api_logout():
 def api_me(request: Request):
     s = _session(request)
     return {"role": s["role"] if s else None, "name": s["name"] if s else None,
-            "login_enabled": auth.configured()}
+            "login_enabled": auth.configured() or users.configured(),
+            "signup_enabled": users.configured()}
 
 
 @app.get("/app")
@@ -241,15 +283,17 @@ def job_status(job_id: str):
 
 @app.post("/api/verify")
 def verify(v: Verification, request: Request):
-    # Only enforced when APP_USERNAME and APP_PASSWORD are set; otherwise the app works as before.
-    if auth.configured():
-        s = _session(request)
+    # Only enforced when accounts are set up (shared login or sign-up); otherwise the app works as before.
+    s = _session(request)
+    if auth.configured() or users.configured():
         if not s or s["role"] != "user":
             raise HTTPException(401, "Please log in to save decisions.")
     if v.decision not in ("accept", "reject", "unsure"):
         raise HTTPException(400, "decision must be accept, reject or unsure")
     VERIFY_FILE.parent.mkdir(parents=True, exist_ok=True)
     rec = v.model_dump() | {"time": datetime.datetime.utcnow().isoformat(timespec="seconds")}
+    if s and s["role"] == "user":
+        rec["by"] = s["name"]
     with open(VERIFY_FILE, "a") as f:
         f.write(json.dumps(rec) + "\n")
     return {"ok": True}

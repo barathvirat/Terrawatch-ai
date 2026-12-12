@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Log in - TerraWatch AI</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20width%3D%2230%22%20height%3D%2230%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%231f6f4a%22/%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%229.5%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.8%22/%3E%3Cpath%20d%3D%22M6.5%2016h19M16%206.5c-3.6%203.2-3.6%2015.8%200%2019M16%206.5c3.6%203.2%203.6%2015.8%200%2019%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.2%22%20opacity%3D%22.75%22/%3E%3Ccircle%20cx%3D%2222%22%20cy%3D%2210.5%22%20r%3D%223.4%22%20fill%3D%22%23f08c00%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.4%22/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
 <style>
   :root { --green:#1f6f4a; --green-dark:#154a32; --tint:#eef5f0; --line:#d6e1d9; --ink:#17231c; --muted:#56655b; --bad:#b23a3a; }
   * { box-sizing:border-box; }
@@ -38,6 +40,16 @@
   .note { margin:14px 0 0; font-size:13px; color:var(--muted); }
   .signed { display:none; background:var(--tint); border:1px solid var(--line); border-radius:8px; padding:10px 12px; font-size:14px; margin-bottom:6px; }
   .signed a { color:var(--green); font-weight:600; }
+  .tabs { display:flex; gap:6px; background:var(--tint); padding:4px; border-radius:10px; margin:0 0 6px; }
+  .tabs button { flex:1; border:0; background:transparent; padding:9px; font-size:15px; font-weight:600; color:var(--muted); border-radius:8px; cursor:pointer; }
+  .tabs button.on { background:#fff; color:var(--green-dark); box-shadow:0 1px 3px rgba(0,0,0,.12); }
+  select { width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:8px; font-size:16px; background:#fff; color:var(--ink); }
+  input[type=email] { width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:8px; font-size:16px; background:#fff; color:var(--ink); }
+  select:focus-visible, input[type=email]:focus-visible { outline:2px solid var(--green); outline-offset:2px; }
+  .opt { font-weight:400; color:var(--muted); font-size:13px; }
+  label.agree { display:flex; gap:10px; align-items:flex-start; font-weight:400; font-size:13px; color:var(--muted); margin-top:16px; }
+  label.agree input { margin-top:3px; width:18px; height:18px; accent-color:var(--green); flex:none; }
+  #err2 { min-height:22px; margin-top:12px; color:var(--bad); font-size:14px; }
   footer { text-align:center; padding:16px; font-size:13px; color:var(--muted); border-top:1px solid var(--line); }
 </style>
 </head>
@@ -49,12 +61,16 @@
 
 <main>
   <div class="card">
-    <h1>Welcome back</h1>
-    <p class="sub">Log in to save your Accept / Reject decisions, or continue as a guest.</p>
+    <h1 id="title">Welcome back</h1>
+    <p class="sub" id="sub">Log in to save your Accept / Reject decisions, or continue as a guest.</p>
+    <div class="tabs" id="tabs" role="tablist" style="display:none">
+      <button type="button" id="tabIn" role="tab" aria-selected="true" class="on">Log in</button>
+      <button type="button" id="tabUp" role="tab" aria-selected="false">Create account</button>
+    </div>
     <div class="signed" id="signed"></div>
 
     <form id="form" autocomplete="on">
-      <label for="u">Username</label>
+      <label for="u">Email or username</label>
       <input id="u" name="username" type="text" autocomplete="username" required>
       <label for="p">Password</label>
       <div class="field">
@@ -63,6 +79,28 @@
       </div>
       <div id="err" role="alert" aria-live="polite"></div>
       <button class="btn primary" id="go" type="submit" style="margin-top:6px">Log in</button>
+    </form>
+
+    <form id="signup" autocomplete="on" style="display:none">
+      <label for="sn">Full name</label>
+      <input id="sn" type="text" autocomplete="name" maxlength="80" required>
+      <label for="se">Email</label>
+      <input id="se" type="email" autocomplete="email" maxlength="254" required>
+      <label for="so">Organisation <span class="opt">(optional)</span></label>
+      <input id="so" type="text" autocomplete="organization" maxlength="120">
+      <label for="sr">Role</label>
+      <select id="sr" required>
+        <option value="">Choose...</option>
+        <option value="student">Student</option>
+        <option value="officer">Officer</option>
+        <option value="researcher">Researcher</option>
+        <option value="other">Other</option>
+      </select>
+      <label for="sp">Password <span class="opt">(at least 8 characters)</span></label>
+      <input id="sp" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+      <label class="agree"><input id="sa" type="checkbox"> <span>I agree that my name, email, organisation and role are stored for this project. My password is kept only as a secure hash.</span></label>
+      <div id="err2" role="alert" aria-live="polite"></div>
+      <button class="btn primary" id="go2" type="submit" style="margin-top:6px">Create account</button>
     </form>
 
     <div class="or">or</div>
@@ -81,6 +119,19 @@ async function post(url, body) {
   let data = {}; try { data = await r.json(); } catch (e) {}
   return { ok: r.ok, status: r.status, data };
 }
+function msg(d) { return typeof d.detail === "string" ? d.detail : "Please check the form and try again."; }
+function mode(up) {
+  $("form").style.display = up ? "none" : "block";
+  $("signup").style.display = up ? "block" : "none";
+  $("tabIn").className = up ? "" : "on"; $("tabUp").className = up ? "on" : "";
+  $("tabIn").setAttribute("aria-selected", String(!up)); $("tabUp").setAttribute("aria-selected", String(up));
+  $("title").textContent = up ? "Create your account" : "Welcome back";
+  $("sub").textContent = up ? "Save your Accept / Reject decisions under your own name."
+                            : "Log in to save your Accept / Reject decisions, or continue as a guest.";
+  $("err").textContent = ""; $("err2").textContent = "";
+}
+$("tabIn").onclick = () => mode(false);
+$("tabUp").onclick = () => mode(true);
 $("toggle").onclick = () => {
   const show = $("p").type === "password";
   $("p").type = show ? "text" : "password";
@@ -93,11 +144,24 @@ $("form").onsubmit = async e => {
   try {
     const r = await post("/api/login", { username: $("u").value.trim(), password: $("p").value });
     if (r.ok) { location.href = "/app"; return; }
-    $("err").textContent = r.data.detail || "Something went wrong. Please try again.";
+    $("err").textContent = msg(r.data);
   } catch (err) {
     $("err").textContent = "Could not reach the server. Please check your connection and try again.";
   }
   $("go").disabled = false; $("go").textContent = "Log in";
+};
+$("signup").onsubmit = async e => {
+  e.preventDefault();
+  $("err2").textContent = ""; $("go2").disabled = true; $("go2").textContent = "Creating...";
+  try {
+    const r = await post("/api/signup", { name: $("sn").value, email: $("se").value, organisation: $("so").value,
+                                          role: $("sr").value, password: $("sp").value, agree: $("sa").checked });
+    if (r.ok) { location.href = "/app"; return; }
+    $("err2").textContent = msg(r.data);
+  } catch (err) {
+    $("err2").textContent = "Could not reach the server. Please check your connection and try again.";
+  }
+  $("go2").disabled = false; $("go2").textContent = "Create account";
 };
 $("guest").onclick = async () => {
   $("guest").disabled = true;
@@ -105,6 +169,8 @@ $("guest").onclick = async () => {
   location.href = "/app";
 };
 fetch("/api/me").then(r => r.json()).then(me => {
+  if (me && me.signup_enabled) $("tabs").style.display = "flex";
+  if (location.hash === "#signup" && me && me.signup_enabled) mode(true);
   if (me && me.role) {
     const s = $("signed"); s.style.display = "block";
     s.innerHTML = me.role === "user"

@@ -203,9 +203,17 @@ window._verify = verify;
 fetch("/api/me").then(r => r.json()).then(me => {
   const w = document.getElementById("who");
   if (!me.login_enabled) return;
-  if (me.role === "user") { w.innerHTML = 'Signed in &middot; <a href="#" id="lo" style="color:var(--green)">Log out</a>';
-    document.getElementById("lo").onclick = async e => { e.preventDefault(); await fetch("/api/logout", {method:"POST"}); location.href = "/login"; }; }
-  else w.innerHTML = (me.role === "guest" ? "Guest" : "Not signed in") + ' &middot; <a href="/login" style="color:var(--green)">Log in</a>';
+  w.textContent = "";
+  const link = (text, href) => { const a = document.createElement("a"); a.textContent = text; a.href = href; a.style.color = "var(--green)"; return a; };
+  if (me.role === "user") {
+    w.append("Signed in as " + me.name + " \u00b7 ");          // textContent only: names are typed by users
+    const lo = link("Log out", "#");
+    lo.onclick = async e => { e.preventDefault(); await fetch("/api/logout", {method:"POST"}); location.href = "/login"; };
+    w.append(lo);
+  } else {
+    w.append((me.role === "guest" ? "Guest" : "Not signed in") + " \u00b7 ", link("Log in", "/login"));
+    if (me.signup_enabled) w.append(" \u00b7 ", link("Sign up", "/login#signup"));
+  }
 }).catch(() => {});
 
 let selected = null, lastScenes = null, lastWarnings = [], lastSource = "";
