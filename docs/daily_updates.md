@@ -315,3 +315,23 @@ None.
 
 **Blockers**
 - Free hosting sleeps after 15 minutes, so the first visit can take about a minute. Accuracy sample is small (24).
+
+## Day 16 – 12 December 2026 (Saturday)
+
+**Completed**
+- Added an optional login with a guest mode and a white-and-green login page that works on phones; sessions use a signed cookie, wrong passwords are rate-limited, and the app behaves as before when accounts are switched off.
+- Added sign-up (name, email, organisation, role, consent box). Passwords are stored only as a salted scrypt hash, and the details are saved in a free Supabase database through its REST API, with no new packages. The table is locked so only the server key can use it.
+- Only logged-in users can save Accept / Reject decisions; guests can still browse, analyse and use the assistant. Each saved decision now records who made it.
+- Added a logo (green globe with a flagged marker) to the landing, login and map pages and as the browser tab icon; made the Log in link visible on mobile.
+- Fixed two live-deployment errors by reading Render's logs: a wrong Supabase URL path and a missing table permission. The code now accepts a URL with extra text and logs the database's reason, never the key.
+- Tested the account code (hashing, duplicate emails, wrong passwords, bad input) against a local file and a fake database server, then confirmed sign-up and login on the live site.
+
+**In progress**
+- Adding the login and sign-up files to the final coding zip, updating the README and slides with one line about accounts, and deleting test accounts from the database.
+
+**Planned for tomorrow**
+- Check the zip from a clean folder (no .env, .venv, data files or __pycache__) and open the live link once more.
+- Submit the coding zip, PPT, abstract and deployment link.
+
+**Blockers**
+- Free hosting sleeps after 15 minutes, so the first visit can take about a minute. Sign-up has no password reset or email check yet. Accuracy sample is small (24).
