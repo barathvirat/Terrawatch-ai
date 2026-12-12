@@ -116,7 +116,8 @@ def _rest(method, path, body=None):
             return e.code, json.loads(raw)
         except Exception:
             return e.code, None
-    except Exception:
+    except Exception as e:
+        print(f"[users] Cannot reach Supabase: {type(e).__name__}: {e}", flush=True)
         raise UserError("The account service is not reachable right now. Please try again in a minute.", 503)
 
 
@@ -131,7 +132,8 @@ def create_user(name, email, organisation, role, password):
             return {"name": name, "email": email}
         if status == 409 or (isinstance(data, dict) and str(data.get("code")) == "23505"):
             raise UserError("An account with this email already exists. Please log in.", 409)
-        raise UserError("Could not create the account. Please try again later.", 502)
+        print(f"[users] Supabase refused the sign-up: HTTP {status} {json.dumps(data)[:300]}", flush=True)
+        raise UserError("Could not create the account (the database refused it). Please try again later.", 502)
     db = _sqlite()
     try:
         db.execute("insert into users (name,email,organisation,role,password_hash,created_at) values (?,?,?,?,?,?)",
